@@ -25,7 +25,7 @@ ART.music_main = "data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYwLjE
 'use strict';
 // ===================== GENIE HUNTERS v0.2 : carpet flight through town =====================
 const W = 1280, H = 720, GROUND = 610;
-const VERSION = 'v4.12';
+const VERSION = 'v4.13';
 const cv = document.getElementById('game');
 const cx = cv.getContext('2d');
 
@@ -131,17 +131,20 @@ function cycleMusic() { SAVE.musicLvl = (musicLevel() + 1) % 4; save(); musicMsg
 function syncBGM() {
   if (!BGM && ART.music_main) { BGM = new Audio(ART.music_main); BGM.loop = true; }
   if (!BGM) return; const v = SAVE.muted ? 0 : MUSIC_LEVELS[musicLevel()]; BGM.volume = v;
-  if (musicOn && v > 0) { if (BGM.paused) { const pr = BGM.play(); if (pr && pr.catch) pr.catch(() => { }); } } else if (!BGM.paused) BGM.pause();
+  if (musicOn && v > 0 && !document.hidden && game.state !== 'pause') { if (BGM.paused) { const pr = BGM.play(); if (pr && pr.catch) pr.catch(() => { }); } } else if (!BGM.paused) BGM.pause();
 }
 function drawMusicBtn() {
-  const x = 1196, y = 693, lv = musicLevel(); game.musRect = { x: x - 24, y: y - 24, w: 48, h: 48 };
+  const tp = inp.touchMode && (game.state === 'play' || game.state === 'pause'), x = tp ? 1140 : 1196, y = tp ? 52 : 693, lv = musicLevel(); game.musRect = { x: x - 24, y: y - 24, w: 48, h: 48 };
   cx.save(); cx.globalAlpha = 0.85; const b = button3D('#3a3a55', '', 18); cx.drawImage(b.c, x - b.off, y - b.off, b.size, b.size);
   cx.fillStyle = '#fff'; cx.beginPath(); cx.ellipse(x - 5, y + 6, 5, 4, -0.4, 0, 7); cx.fill(); cx.fillRect(x - 1, y - 9, 2.5, 15); cx.fillRect(x - 1, y - 9, 8, 3);
   for (let i = 0; i < 3; i++) { cx.fillStyle = i < lv ? '#ffd86b' : 'rgba(255,255,255,0.25)'; cx.fillRect(x + 8 + i * 4, y + 6 - i * 4, 3, 4 + i * 4); }
   if (lv === 0) { cx.strokeStyle = '#ff5a5a'; cx.lineWidth = 3; cx.beginPath(); cx.moveTo(x - 12, y - 12); cx.lineTo(x + 12, y + 12); cx.stroke(); }
   cx.restore();
-  if (musicMsgT > 0) { musicMsgT -= 1 / 60; text('Music: ' + MUSIC_NAMES[lv], x - 30, y - 40, 20, '#fff', 'right'); }
+  if (musicMsgT > 0) { musicMsgT -= 1 / 60; text('Music: ' + MUSIC_NAMES[lv], x - 30, tp ? y + 44 : y - 40, 20, '#fff', 'right'); }
 }
+
+document.addEventListener('visibilitychange', () => { try { if (document.hidden) { if (BGM) BGM.pause(); if (AC && AC.state === 'running') AC.suspend(); if (game.state === 'play') game.state = 'pause'; } else { if (AC && AC.state === 'suspended') AC.resume(); } } catch (e) { } });
+window.addEventListener('pagehide', () => { try { if (BGM) BGM.pause(); } catch (e) { } });
 function unlockBGM() { // phones and Edge only let music start from a tap or button press, so prime it here
   try { if (!BGM && ART.music_main) { BGM = new Audio(ART.music_main); BGM.loop = true; }
     if (BGM && !BGM.unlocked) { BGM.unlocked = true; BGM.muted = true; const pr = BGM.play(); const done = () => { BGM.muted = false; if (!musicOn) BGM.pause(); }; if (pr && pr.then) pr.then(done, () => { BGM.unlocked = false; BGM.muted = false; }); else done(); } } catch (e) { }
@@ -205,7 +208,7 @@ window.addEventListener('gamepadconnected', () => { inp.gpConnected = true; inp.
 const pointers = new Map();
 const TOUCH_BTNS = {
   y: { x: 1140, y: 488, r: 60 }, x: { x: 1042, y: 585, r: 60 }, b: { x: 1236, y: 585, r: 60 }, a: { x: 1140, y: 680, r: 60 },
-  jen: { x: 900, y: 660, r: 50 }, dash: { x: 900, y: 540, r: 50 }, pause: { x: 1236, y: 44, r: 34 }
+  jen: { x: 900, y: 660, r: 50 }, dash: { x: 900, y: 540, r: 50 }, pause: { x: 1226, y: 52, r: 40 }
 };
 const stick = { id: null, ox: 0, oy: 0, x: 0, y: 0 };
 function toLogical(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; }
@@ -218,6 +221,7 @@ cv.addEventListener('pointerdown', e => {
   if (hitFullscreen(p)) { toggleFull(); e.preventDefault(); return; }
   if (game.musRect && p.x > game.musRect.x && p.x < game.musRect.x + game.musRect.w && p.y > game.musRect.y && p.y < game.musRect.y + game.musRect.h) { cycleMusic(); e.preventDefault(); return; }
   if (game.state === 'myart' && ART_BTNS.load && inRectP(p, ART_BTNS.load)) { fileInput.click(); e.preventDefault(); return; }
+  if (e.pointerType === 'touch' && game.state === 'play') for (const k in TOUCH_BTNS) { const t = TOUCH_BTNS[k]; if (Math.hypot(p.x - t.x, p.y - t.y) < t.r * 1.2) (inp.tapped = inp.tapped || {})[k] = true; }
   if (e.pointerType === 'touch' && game.state === 'play' && p.x < 640 && stick.id === null) { stick.id = e.pointerId; stick.ox = p.x; stick.oy = p.y; stick.x = p.x; stick.y = p.y; }
   clickQueue.push(p); e.preventDefault();
 });
@@ -252,6 +256,7 @@ function pollInput() {
     if (stick.id !== null) { const dx = stick.x - stick.ox, dy = stick.y - stick.oy, d = Math.hypot(dx, dy); if (d > 8) { const m = Math.min(1, d / 70); ax = dx / d * m; ay = dy / d * m; } }
   }
   if (!ax && !ay) { ax = (c.right ? 1 : 0) - (c.left ? 1 : 0); ay = (c.down ? 1 : 0) - (c.up ? 1 : 0); const d = Math.hypot(ax, ay); if (d > 1) { ax /= d; ay /= d; } }
+  if (inp.tapped) { for (const k in inp.tapped) c[k] = true; inp.tapped = null; } // quick taps that came and went between frames still count
   inp.ax = ax; inp.ay = ay; inp.cur = c;
 }
 const pressed = a => inp.cur[a] && !inp.prev[a];
@@ -1945,7 +1950,7 @@ function drawHUD() { // slim HUD: no boxes, small text, keeps the screen open
     rr(bx + 2, 32, (bw - 4) * Math.max(0, g.hp) / g.maxhp, 6, 3); cx.fillStyle = COLORS[g.color]; cx.fill(); badge(g.color, bx + bw + 22, 35, 14); }
   if (game.bossBanner > 0) { game.bossBanner -= 1 / 60; cx.globalAlpha = Math.min(1, game.bossBanner); rr(390, 150, 500, 96, 14); cx.fillStyle = 'rgba(20,0,30,0.85)'; cx.fill(); text(game.boss && game.boss.mini ? 'ONE ON ONE. FIGHT!' : 'BOSS!', 640, 176, 26, '#ff4f6d'); text(((game.boss ? game.boss.def : game.level.boss) || {}).name || '', 640, 212, 30, '#ffd86b'); cx.globalAlpha = 1; if (game.boss) { cx.globalAlpha = Math.min(1, game.bossBanner); text('"' + game.boss.def.line + '"', 640, 262, 16, '#fff'); cx.globalAlpha = 1; } }
   if (game.fsMsg > 0) game.fsMsg -= 1 / 60;
-  if (!document.fullscreenElement && !document.webkitFullscreenElement) drawFsIcon(W - 26, inp.touchMode ? 82 : H - 26, 0.6);
+  if (!document.fullscreenElement && !document.webkitFullscreenElement && !inp.touchMode) drawFsIcon(W - 26, H - 26, 0.6);
   // progress bar
   if (game.mode === 'level' && !game.cleared) { const L = game.level, k = Math.min(1, game.camX / (L.length - W)); cx.fillStyle = 'rgba(0,0,0,0.25)'; cx.fillRect(540, 712, 200, 3); cx.fillStyle = '#ffd86b'; cx.fillRect(540, 712, 200 * k, 3); }
   if (game.strip && game.strip.t > 0) {
@@ -2033,7 +2038,7 @@ function updatePause() {
   if (c === 4) { game.state = 'title'; musicOn = false; }
   if (c === 5) cycleMusic();
 }
-function drawPause() { cx.fillStyle = 'rgba(0,0,0,0.6)'; cx.fillRect(0, 0, W, H); text('PAUSED', 640, 150, 56, '#ffd86b'); drawMenuList(pauseItems().map(it => it === 'Music' ? 'Music: ' + MUSIC_NAMES[musicLevel()] + '  (N)' : it), game.pauseIndex, 640, 240); }
+function drawPause() { cx.fillStyle = 'rgba(0,0,0,0.6)'; cx.fillRect(0, 0, W, H); text('PAUSED', 640, 150, 56, '#ffd86b'); drawMenuList(pauseItems().map(it => it === 'Music' ? 'Music: ' + MUSIC_NAMES[musicLevel()] + (inp.touchMode ? '' : '  (N)') : it), game.pauseIndex, 640, 240); }
 function drawControls() {
   cx.fillStyle = '#1a1230'; cx.fillRect(0, 0, W, H); text('CONTROLS', 640, 60, 48, '#ffd86b');
   const rows = [
@@ -2135,6 +2140,7 @@ function drawGenieTalk(g, x, y) {
 // ================================================================
 let last = performance.now();
 function frame(now) {
+  game.fsRect = null;
   const dt = Math.min(1 / 30, (now - last) / 1000); last = now; game.t += dt;
   pollInput(); musicTick();
   switch (game.state) {

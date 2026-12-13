@@ -38,7 +38,7 @@ ART.bg_gl_palace = "data:image/webp;base64,UklGRsCBAQBXRUJQVlA4ILSBAQCwYwedASpAB
 // ===================== GENIE HUNTERS v0.2 : carpet flight through town =====================
 let W = 1280; const LW = 1280, H = 720, GROUND = 610;
 let SW = 1280, OX = 0; // wide phones: the screen is wider than 1280, so the world view stretches to fill it
-const VERSION = 'v4.22';
+const VERSION = 'v4.23';
 const cv = document.getElementById('game');
 let cx = cv.getContext('2d'); // swapped briefly when drawing book pages offscreen
 
@@ -1268,7 +1268,7 @@ function updatePlayer(dt) {
   p.dashT = Math.max(0, p.dashT - dt); p.dashCool = Math.max(0, p.dashCool - dt); p.jenCool = Math.max(0, p.jenCool - dt); p.cheer = Math.max(0, p.cheer - dt);
   p.jshield = Math.max(0, (p.jshield || 0) - dt); p.formCool = Math.max(0, (p.formCool || 0) - dt);
   if (p.form && p.form.object) { updateObjectPlayer(dt); return; }
-  if (p.form && p.form.kind === 'horse') { p.form.t -= dt; if (p.form.t <= 0) endForm('The donkey head wore off!'); }
+  if (p.form && p.form.kind === 'horse') { p.form.t -= dt; if (p.form.t <= 0) endForm('The horse head wore off!'); }
   if (p.form && p.form.kind === 'baboon') { p.form.t -= dt; if (p.form.t <= 0) endForm('No more baboon. Mostly.'); }
   const stunned = p.inv > 1.1;
   const sp = (p.dashT > 0 ? 1500 : 920) * (game.headSwap > 0 ? 0.55 : 1); // swapped heads: dizzy and slow
@@ -2027,8 +2027,12 @@ function drawPlayer() {
   else if (CUSTOM.ajax) {
     const row = p.inv > 1.1 ? 'hurt' : p.hatOff ? 'hatoff' : p.cheer > 0 ? 'cheer' : p.catchPose > 0 ? 'catch' : p.shootPose > 0 ? 'shoot' : p.dashT > 0 ? 'fast' : p.idleT > 1.2 ? 'idle' : img === IMG.ajax_cheer ? 'fast' : 'fly';
     drawSheet('ajax', row, x, y + 4, 137, { flip: p.face < 0, rot, t: p.t });
+  } else if (horse && IMG.ajax_stand && IMG.ajax_stand.width) { // a real horse head: Ajax's own head is gone, only his body is left under it
+    const st = IMG.ajax_stand, ss = 205 / st.height, NECK = 0.43, bob = Math.sin(p.t * 6) * 2, neckY = y + 2 - st.height * ss * (1 - NECK) + bob;
+    cx.save(); cx.beginPath(); cx.rect(x - 200, neckY, 400, 300); cx.clip(); sprite(st, x, y + 2 + bob, ss, p.face < 0, rot * 0.5); cx.restore();
+    drawHorseHead(cx, x + p.face * 6, neckY - 34, 1.55, p.face, p.t);
   } else sprite(img, x, y + 4, sc, flip, rot, 1, 1, 1 + Math.sin(p.t * 5) * 0.01);
-  if (horse && !CUSTOM.ajax_forms) drawHorseHead(cx, x + p.face * 4, y - 88, 1.55, p.face, p.t);
+  if (horse && !CUSTOM.ajax_forms && !(IMG.ajax_stand && IMG.ajax_stand.width)) drawHorseHead(cx, x + p.face * 4, y - 88, 1.55, p.face, p.t);
   if (p.jshield > 0 && (p.jshield > 1.5 || Math.floor(p.jshield * 8) % 2)) drawBubble(x, y - 60, 86, game.t);
   drawCarpet(x, y, 140, p.t, tilt);
   if (p.hatOff) text('NO HAT! ' + Math.ceil(p.hatT), x, y - 150, 26, '#f66');
@@ -2748,7 +2752,7 @@ function spellHit(force) {
     game.headSwap = 8; game.swapSayT = 0.4; game.swapLine = 0; poof(J.x, J.y - 100, 20); tone(500, 0.4, 'square', 0.06, 400); return;
   }
   if (force === 'baboon' || (!force && Math.random() < 0.25)) { p.form = { kind: 'baboon', object: false, t: 6 }; floater('OOK OOK! BABOON!', p.x, p.y - 170, '#ffd86b', 30); say('A BABOON?! Hold on, the carpet is going bananas!', 2.4); tone(700, 0.15, 'square', 0.06, 300); tone(900, 0.15, 'square', 0.06, 300, 0.18); return; }
-  if (force === 'horse' || (!force && Math.random() < 0.35)) { p.form = { kind: 'horse', object: false, t: 6 }; floater('NEIGH! HORSE HEAD!', p.x, p.y - 170, '#ffd86b', 30); say('A DONKEY head?! Your controls are backwards now!', 2.4); tone(600, 0.5, 'sawtooth', 0.06, -250); return; }
+  if (force === 'horse' || (!force && Math.random() < 0.35)) { p.form = { kind: 'horse', object: false, t: 6 }; floater('NEIGH! HORSE HEAD!', p.x, p.y - 170, '#ffd86b', 30); say('A HORSE head?! Your controls are backwards now!', 2.4); tone(600, 0.5, 'sawtooth', 0.06, -250); return; }
   const kind = force && OBJECT_FORMS.includes(force) ? force : OBJECT_FORMS[Math.floor(Math.random() * OBJECT_FORMS.length)];
   p.form = { kind, object: true, t: 0, hop: 0 }; p.carpetX = p.x; p.carpetY = p.y; p.vx = 0; p.vy = -250; p.onGround = false; p.shootPose = 0; p.pending = null;
   J.rescueT = 3.5;

@@ -42,7 +42,7 @@ ART.ajax_fly_wave = "data:image/webp;base64,UklGRgbCAQBXRUJQVlA4WAoAAAAQAAAApwMA
 // ===================== GENIE HUNTERS v0.2 : carpet flight through town =====================
 let W = 1280; const LW = 1280, H = 720, GROUND = 610;
 let SW = 1280, OX = 0; // wide phones: the screen is wider than 1280, so the world view stretches to fill it
-const VERSION = 'v4.31';
+const VERSION = 'v4.32';
 const cv = document.getElementById('game');
 let cx = cv.getContext('2d'); // swapped briefly when drawing book pages offscreen
 
@@ -2167,7 +2167,12 @@ function updateJennix(dt) {
     if (J.rescueT <= 0) doRescue();
     return;
   }
-  const tx = P.x - P.face * 130, ty = P.y - 25; J.x = lerp(J.x, tx, Math.min(1, dt * 3)); J.y = lerp(J.y, ty, Math.min(1, dt * 3));
+  // keep her distance: hang back behind and a bit above Ajax, never on top of him
+  let tx = P.x - P.face * 290, ty = P.y - 70;
+  if (tx < game.camX + 140 || tx > game.camX + W - 140) tx = P.x + P.face * 290; // no room behind? go in front
+  J.x = lerp(J.x, tx, Math.min(1, dt * 2.2)); J.y = lerp(J.y, ty, Math.min(1, dt * 2.2));
+  { const dx = J.x - P.x, dy = J.y - P.y, MINX = 230, MINY = 150; // personal space bubble
+    if (Math.abs(dx) < MINX && Math.abs(dy) < MINY) { const push = (1 - Math.abs(dx) / MINX); J.x += (Math.sign(dx) || -P.face) * push * 600 * dt; J.y -= push * 220 * dt; } }
   J.y = clamp(J.y, 300, GROUND + 20); J.x = clamp(J.x, game.camX + 140, game.camX + W - 140);
   { let f = null, bd = 1e9; for (const g of genies) { if (g.orb || g.dead) continue; const d = Math.abs(g.x - J.x) + Math.abs(g.y - J.y) * 0.5; if (g.x > game.camX - 50 && g.x < game.camX + W + 50 && d < bd) { bd = d; f = g; } }
     const want = f ? Math.sign(f.x - J.x) || 1 : (P.x > J.x ? 1 : -1); if (want !== J.faceDir) { J.faceHold = (J.faceHold || 0) + dt; if (J.faceHold > 0.15 || J.faceDir == null) { J.faceDir = want; J.faceHold = 0; } } else J.faceHold = 0; }

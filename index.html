@@ -42,7 +42,7 @@ ART.ajax_fly_wave = "data:image/webp;base64,UklGRhgKAgBXRUJQVlA4WAoAAAAQAAAApwMA
 // ===================== GENIE HUNTERS v0.2 : carpet flight through town =====================
 let W = 1280; const LW = 1280, H = 720, GROUND = 610;
 let SW = 1280, OX = 0; // wide phones: the screen is wider than 1280, so the world view stretches to fill it
-const VERSION = 'v4.38';
+const VERSION = 'v4.39';
 const cv = document.getElementById('game');
 let cx = cv.getContext('2d'); // swapped briefly when drawing book pages offscreen
 
@@ -948,7 +948,7 @@ function drawCutAnim(s, c) {
         else {
           const v = u - 0.55, JX = LX, JY = F - 250;
           cx.fillStyle = `rgba(255,255,255,${Math.max(0, 0.9 - v * 1.5)})`; cx.fillRect(0, 0, W, H);
-          cx.save(); cx.globalCompositeOperation = 'lighter'; cx.fillStyle = `rgba(110,255,130,${Math.max(0.12, 0.45 - v * 0.15)})`; cx.beginPath(); cx.arc(LX, F - 40, Math.min(320, 60 + v * 300), 0, 7); cx.fill(); cx.restore();
+          
           sprite(IMG.lamp, LX, F + 2, 0.45, true, 0.5);
           for (let i = 0; i < 12; i++) { const a = i * 0.52 + 0.3, d = 40 + v * 380; cx.save(); cx.translate(LX + Math.cos(a) * d, F - Math.abs(Math.sin(a)) * d * 0.6 + v * v * 160); cx.rotate(a + v * 8); cx.fillStyle = i % 3 ? '#d9a530' : '#f4d27a'; cx.fillRect(-9, -5, 18, 10); cx.restore(); }
           if (v < 0.7) text('CRASH!', LX, F - 220, 70 + v * 30, '#fff');
@@ -973,7 +973,7 @@ function drawCutAnim(s, c) {
       else {
         const v = u - 0.55, JX = LX, JY = F - 250;
         cx.fillStyle = `rgba(255,255,255,${Math.max(0, 0.9 - v * 1.5)})`; cx.fillRect(0, 0, W, H);
-        cx.save(); cx.globalCompositeOperation = 'lighter'; cx.fillStyle = `rgba(110,255,130,${Math.max(0.12, 0.45 - v * 0.15)})`; cx.beginPath(); cx.arc(LX, F - 40, Math.min(320, 60 + v * 300), 0, 7); cx.fill(); cx.restore();
+        
         sprite(IMG.lamp, LX, F + 2, 0.45, true, 0.5);
         for (let i = 0; i < 12; i++) { const a = i * 0.52 + 0.3, d = 40 + v * 380; cx.save(); cx.translate(LX + Math.cos(a) * d, F - Math.abs(Math.sin(a)) * d * 0.6 + v * v * 160); cx.rotate(a + v * 8); cx.fillStyle = i % 3 ? '#d9a530' : '#f4d27a'; cx.fillRect(-9, -5, 18, 10); cx.restore(); }
         if (v < 0.7) text('CRASH!', LX, F - 220, 70 + v * 30, '#fff');
@@ -1028,7 +1028,7 @@ function drawCutAnim(s, c) {
         // broken lamp on the floor + green magic pouring out
         const v = u - 0.6;
         cx.fillStyle = `rgba(255,255,255,${Math.max(0, 0.9 - v * 1.5)})`; cx.fillRect(0, 0, W, H);
-        cx.fillStyle = `rgba(110,255,130,${Math.max(0.15, 0.5 - v * 0.2)})`; cx.beginPath(); cx.arc(lx, 590, Math.min(300, 60 + v * 260), 0, 7); cx.fill();
+        
         sprite(IMG.lamp, lx, 622, 0.5, false, 0.5);
         cx.strokeStyle = '#3a2a10'; cx.lineWidth = 3; cx.beginPath(); cx.moveTo(lx - 30, 575); cx.lineTo(lx - 10, 590); cx.lineTo(lx - 24, 602); cx.lineTo(lx - 2, 614); cx.stroke();
         for (let i = 0; i < 12; i++) { const a = i * 0.52 + 0.3, d = 40 + v * 420; cx.save(); cx.translate(lx + Math.cos(a) * d, 600 - Math.abs(Math.sin(a)) * d * 0.7 + v * v * 160); cx.rotate(a + v * 8); cx.fillStyle = i % 3 ? '#d9a530' : '#f4d27a'; cx.fillRect(-9, -5, 18, 10); cx.restore(); }
@@ -1061,7 +1061,7 @@ function drawCut() {
   drawCutBG(s.bg, c.t, s);
   if (s.anim) drawCutAnim(s, c);
   if (s.ped) drawPedestal(640, s.ped === 'lamp', c.t);
-  if (s.floorLamp && !(s.floorLamp === 'poof' && c.t > 2.05)) { const FL = ((s.bg || '').startsWith('lamphall') || s.bg === 'swirl2') ? 705 : FLOOR_Y, LXX = FL === 705 ? 430 : 470; cx.save(); cx.globalCompositeOperation = 'lighter'; cx.fillStyle = `rgba(110,255,130,${0.16 + 0.06 * Math.sin(c.t * 3)})`; cx.beginPath(); cx.arc(LXX, FL - 30, 110, 0, 7); cx.fill(); cx.restore(); sprite(IMG.lamp, LXX, FL + 2, 0.45, true, 0.5); }
+  if (s.floorLamp && !(s.floorLamp === 'poof' && c.t > 2.05)) { const FL = ((s.bg || '').startsWith('lamphall') || s.bg === 'swirl2') ? 705 : FLOOR_Y, LXX = FL === 705 ? 430 : 470;  sprite(IMG.lamp, LXX, FL + 2, 0.45, true, 0.5); }
   cx.restore();
   // Ajax always faces whoever else is in the shot (native facing of each drawing: 1 right, -1 left, 0 front)
   const AJAX_FACE = { ajax_stand: 1, ajax_talk: 1, ajax_idle: -1, ajax_nervous: -1, ajax_angry: -1, ajax_cry: -1, ajax_panic: 1 };

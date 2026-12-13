@@ -42,7 +42,7 @@ ART.ajax_fly_wave = "data:image/webp;base64,UklGRgbCAQBXRUJQVlA4WAoAAAAQAAAApwMA
 // ===================== GENIE HUNTERS v0.2 : carpet flight through town =====================
 let W = 1280; const LW = 1280, H = 720, GROUND = 610;
 let SW = 1280, OX = 0; // wide phones: the screen is wider than 1280, so the world view stretches to fill it
-const VERSION = 'v4.33';
+const VERSION = 'v4.34';
 const cv = document.getElementById('game');
 let cx = cv.getContext('2d'); // swapped briefly when drawing book pages offscreen
 
@@ -617,12 +617,12 @@ function startPractice() {
 const CUT_OPEN = [
   { bg: 'night', cap: 'The Museum of Antediluvian Oddities. Open since 1896.', chars: [] },
   { bg: 'int1', cap: 'Ajax and his dad, Pops, live in the basement. Pops runs the place.', chars: [{ k: 'pops_stand', x: 470, s: 0.6 }, { k: 'ajax_stand', x: 800, s: 0.95, flip: true }] },
-  { bg: 'int2', cap: 'Thousands of weird oddities. Most of them are half-truths.', chars: [{ k: 'pops_read', x: 176, y: 728, s: 0.95 }] },
+  { bg: 'int2', cap: 'Thousands of weird oddities. Most of them are half-truths.', chars: [{ k: 'pops_read', x: 176, y: 728, s: 0.95 }, { k: 'ajax_stand', x: 900, y: 728, s: 0.95 }] },
   { bg: 'lamphall', anim: 'lampglow', cap: 'But one is VERY real: the Master Lamp. A doorway to Genie Land.', sfx: 'sparkle', chars: [{ k: 'ajax_stand', x: 930, s: 0.95 }] },
   { bg: 'lamphall', who: 'POPS', line: 'Ajax! No skateboarding in the museum. ESPECIALLY not near the lamp.', chars: [{ k: 'pops_stand', x: 330, s: 0.6 }, { k: 'ajax_stand', x: 930, s: 0.95 }] },
   { bg: 'lamphall', who: 'AJAX', line: 'Relax, Pops. I got this.', chars: [{ k: 'pops_stand', x: 330, s: 0.6 }, { k: 'ajax_talk', x: 930, s: 0.95 }] },
-  { bg: 'lamphall', anim: 'run', cap: 'Five minutes later...', cap2: 'He did not have this.', cap2T: 5.4, minT: 9.6, chars: [] },
-  { bg: 'swirl2', who: '???', line: 'Finally! EARTH! I have watched SO much of you!', sfx: 'sparkle', chars: [{ k: 'jennix_scream', x: 640, s: 1.0, enter: 'pop' }] },
+  { bg: 'lamphall', anim: 'run', cap: 'Five minutes later...', cap2: 'He did not have this.', cap2T: 5.4, minT: 10.6, chars: [] },
+  { bg: 'swirl2', floorLamp: true, who: '???', line: 'Finally! EARTH! I have watched SO much of you!', sfx: 'sparkle', chars: [{ k: 'jennix_scream', x: 560, s: 1.0, enter: 'lamp' }, { k: 'ajax_dizzy', x: 850, s: 0.95 }] },
   { bg: 'lamphall_empty', floorLamp: true, who: 'JENNIX', line: 'I\'m Jennix. Bad news: you broke the Master Lamp, and a whole lot of genies just got out.', chars: [{ k: 'jennix_talk', x: 260, s: 1.0 }, { k: 'ajax_stand', x: 900, s: 0.95 }] },
   { bg: 'lamphall_empty', floorLamp: true, who: 'JENNIX', line: 'If they don\'t go back, the magic overflows and wrecks your world AND mine. And they\'re flying into town!', chars: [{ k: 'jennix', x: 260, s: 1.0 }, { k: 'ajax_stand', x: 900, s: 0.95 }] },
   { bg: 'carpet', floorLamp: true, who: 'JENNIX', line: 'See that flying carpet on the wall? We need it. And the lamp!', chars: [{ k: 'jennix_magic', x: 260, s: 1.0 }, { k: 'ajax_stand', x: 900, s: 0.95 }] },
@@ -790,7 +790,6 @@ function drawCutBG(bg, t, s) {
     const z = 1.04 + Math.min(1, t / 8) * 0.04, px = (bg === 'int1' ? -1 : 1) * Math.min(1, t / 8) * 20; cx.save(); cx.translate(W / 2 + px, H / 2); cx.scale(z, z); cx.drawImage(IMG['bg_' + bg], -W / 2, -H / 2, W, H); cx.restore();
   } else if ((bg === 'lamphall' || bg === 'lamphall_empty' || bg === 'swirl2') && IMG.bg_lamphall && IMG.bg_lamphall.width) {
     cx.drawImage(bg === 'lamphall' ? IMG.bg_lamphall : IMG.bg_lamphall_empty, 0, 0, W, H);
-    if (bg === 'swirl2') ESCAPEES.forEach((key, i) => drawEscapee(key, i, 0.35 + ((t * 0.35 + i * 0.11) % 1.1), 430, 705, 640, 420));
   } else if (bg === 'hall' || bg === 'crash' || bg === 'swirl' || bg === 'carpet') {
     if (IMG.bg_hall && IMG.bg_hall.width) cx.drawImage(IMG.bg_hall, 0, 0, W, H); else drawHallBackdrop(t);
     if (bg === 'crash') { cx.fillStyle = `rgba(255,255,255,${Math.max(0, 0.7 - t)})`; cx.fillRect(0, 0, W, H); for (let i = 0; i < 14; i++) { cx.fillStyle = '#d9a530'; cx.save(); cx.translate(640 + Math.cos(i) * (t * 300 + 40), 520 + Math.sin(i * 3) * (t * 120)); cx.rotate(i + t * 4); cx.fillRect(-10, -6, 20, 12); cx.restore(); } }
@@ -888,14 +887,24 @@ function cutAnimSfx(s, c) {
   }
 }
 
-function escapeePos(i, k, LX, F, JX, JY) { // out of the lamp, round Jennix, then away
-  const R = 150 + (i % 4) * 32, a = i * 2.4 + k * 3.4, RELEASE = 1.5;
-  const orbit = kk => { const r = 40 + Math.min(1, kk / 0.6) * R; const aa = i * 2.4 + kk * 3.4; return { x: JX + Math.cos(aa) * r * 1.3, y: JY + Math.sin(aa) * r * 0.55 }; };
-  if (k < 0.3) { const o = orbit(k), e = k / 0.3; return { x: lerp(LX, o.x, e), y: lerp(F - 40, o.y, e) }; }
+const SPOUT = (LX, F) => ({ x: LX - 40, y: F - 93 });
+const EMERGE = 0.45;
+function escapeePos(i, k, LX, F, JX, JY) { // stretch out of the spout, circle the lamp, then away
+  const R = 150 + (i % 4) * 32, RELEASE = 2.1, sp0 = SPOUT(LX, F);
+  const orbit = kk => { const r = 40 + Math.min(1, kk / 0.6) * R; const aa = -Math.PI / 2 + i * 0.4 + kk * 3.4; return { x: JX + Math.cos(aa) * r * 1.3, y: JY + Math.sin(aa) * r * 0.55 }; };
+  if (k < EMERGE) { const e = k / EMERGE; return { x: sp0.x + Math.sin(e * 3) * 10, y: sp0.y - e * 150 }; }
+  if (k < EMERGE + 0.25) { const a = { x: sp0.x, y: sp0.y - 150 }, o = orbit(k - EMERGE), e = (k - EMERGE) / 0.25; return { x: lerp(a.x, o.x, e), y: lerp(a.y, o.y, e) }; }
+  if (k < RELEASE) return orbit(k - EMERGE);
   if (k < RELEASE) return orbit(k);
-  const o = orbit(RELEASE), aa = i * 2.4 + RELEASE * 3.4, kk = k - RELEASE, sp = 1100;
+  const o = orbit(RELEASE - EMERGE), aa = -Math.PI / 2 + i * 0.4 + (RELEASE - EMERGE) * 3.4, kk = k - RELEASE, sp = 1100;
   const dx = -Math.sin(aa) * 1.3, dy = Math.cos(aa) * 0.55 - 0.6, d = Math.hypot(dx, dy) || 1;
   return { x: o.x + dx / d * sp * kk, y: o.y + dy / d * sp * kk - kk * kk * 200 };
+}
+function smokeStream(x0, y0, x1, y1, col, a, wob) {
+  cx.save(); cx.globalCompositeOperation = 'lighter'; cx.lineCap = 'round';
+  for (const [w, al] of [[34, 0.18], [18, 0.35], [7, 0.7]]) { cx.strokeStyle = col; cx.globalAlpha = al * a; cx.lineWidth = w; cx.beginPath(); cx.moveTo(x0, y0);
+    for (let j = 1; j <= 10; j++) { const t = j / 10; cx.lineTo(lerp(x0, x1, t) + wob(t) * 18 * Math.sin(t * Math.PI), lerp(y0, y1, t)); } cx.stroke(); }
+  cx.restore();
 }
 function drawEscapee(key, i, k, LX, F, JX, JY) {
   const im = IMG[key]; if (!im || !im.width) return; const col = COLORS[key.slice(2).replace(/\d+$/, '')] || '#8cff9a';
@@ -904,7 +913,14 @@ function drawEscapee(key, i, k, LX, F, JX, JY) {
   for (let j = 14; j > 0; j--) { const a = escapeePos(i, Math.max(0, k - j * 0.035), LX, F, JX, JY), b = escapeePos(i, Math.max(0, k - (j - 1) * 0.035), LX, F, JX, JY); const f = 1 - j / 15;
     cx.strokeStyle = col; cx.globalAlpha = 0.5 * f; cx.lineWidth = 4 + f * 18; cx.beginPath(); cx.moveTo(a.x, a.y); cx.lineTo(b.x, b.y); cx.stroke(); }
   cx.globalAlpha = 0.35; cx.fillStyle = col; cx.beginPath(); cx.arc(p.x, p.y - 40, 46, 0, 7); cx.fill(); cx.restore();
-  const sc = Math.min(1, 0.35 + k * 1.4) * 120 / Math.max(im.width, im.height), prev = escapeePos(i, Math.max(0, k - 0.03), LX, F, JX, JY);
+  const sc = 120 / Math.max(im.width, im.height), prev = escapeePos(i, Math.max(0, k - 0.03), LX, F, JX, JY);
+  if (k < EMERGE) { // squeezes out of the spout like taffy: a thin coloured stream, then a long stretched genie that snaps into shape
+    const e = k / EMERGE, sp0 = SPOUT(LX, F), sy = lerp(2.4, 1, e * e), sx = lerp(0.25, 1, Math.min(1, e * 1.3)), gs = lerp(0.35, 1, e);
+    smokeStream(sp0.x, sp0.y, p.x, p.y, col, 1 - e * 0.6, t => Math.sin(t * 9 + i));
+    const yb = lerp(sp0.y + 4, p.y + im.height * sc / 2 - 40, e * e);
+    sprite(im, p.x, yb, sc * gs, i % 2 === 1, Math.sin(e * 10 + i) * 0.08 * (1 - e), 1, sx, sy);
+    return;
+  }
   sprite(im, p.x, p.y + im.height * sc / 2 - 40, sc, p.x < prev.x, Math.sin(k * 8 + i) * 0.2);
 }
 function drawCutAnim(s, c) {
@@ -926,8 +942,8 @@ function drawCutAnim(s, c) {
         sprite(im, x, F - bob, sc, dir < 0, Math.sin(t * 6) * 0.05);
       } else {
         const u = t - TRIP; if (u < 0.06) c.shake = 0.7;
-        if (u < 0.75) { const k = u / 0.75, im = IMG.ajax_skatefall, sc = 300 / im.height; sprite(im, lerp(360, 820, k), F - 40 - Math.sin(k * Math.PI) * 170 + k * 30, sc, true, -k * 0.25); }
-        else sprite(IMG.ajax_flat, 860, F + 4, 1.5, true); // face-down, as big as he was on the skateboard
+        if (u < 0.75) { const k = u / 0.75, im = IMG.ajax_skatefall, sc = 300 / im.height; sprite(im, lerp(360, 680, k), F - 40 - Math.sin(k * Math.PI) * 170 + k * 30, sc, true, -k * 0.25); }
+        else sprite(IMG.ajax_flat, 700, F + 4, 1.5, true); // face-down, as big as he was on the skateboard
         if (u < 0.55) { const k = u / 0.55; sprite(IMG.lamp, lerp(648, LX, k), lerp(372, F + 2, k * k) - Math.sin(k * Math.PI) * 60, 0.45, true, k * 4); if (u < 0.15) text('BONK!', 560, F - 330, 60, '#fff'); }
         else {
           const v = u - 0.55, JX = LX, JY = F - 250;
@@ -936,8 +952,8 @@ function drawCutAnim(s, c) {
           sprite(IMG.lamp, LX, F + 2, 0.45, true, 0.5);
           for (let i = 0; i < 12; i++) { const a = i * 0.52 + 0.3, d = 40 + v * 380; cx.save(); cx.translate(LX + Math.cos(a) * d, F - Math.abs(Math.sin(a)) * d * 0.6 + v * v * 160); cx.rotate(a + v * 8); cx.fillStyle = i % 3 ? '#d9a530' : '#f4d27a'; cx.fillRect(-9, -5, 18, 10); cx.restore(); }
           if (v < 0.7) text('CRASH!', LX, F - 220, 70 + v * 30, '#fff');
-          if (v > 0.4) { const k = Math.min(1, (v - 0.4) / 0.8); sprite(IMG.jennix_magic, JX, F - 40 - k * 150 + Math.sin(t * 3) * 6, 0.75 * k * (JSCALE.jennix_magic || 1)); }
-          ESCAPEES.forEach((key, i) => { const k = v - 0.8 - i * 0.07; if (k <= 0) return; drawEscapee(key, i, k, LX, F, JX, JY); });
+          ESCAPEES.forEach((key, i) => { const k = v - 0.5 - i * 0.1; if (k <= 0) return; drawEscapee(key, i, k, LX, F, 600, F - 330); });
+          if (v > 3.2) bubble('Ugh... what was THAT?', 760, F - 250);
         }
       }
       return;
@@ -1045,7 +1061,7 @@ function drawCut() {
   drawCutBG(s.bg, c.t, s);
   if (s.anim) drawCutAnim(s, c);
   if (s.ped) drawPedestal(640, s.ped === 'lamp', c.t);
-  if (s.floorLamp && !(s.floorLamp === 'poof' && c.t > 2.05)) { const FL = (s.bg || '').startsWith('lamphall') ? 705 : FLOOR_Y, LXX = FL === 705 ? 430 : 470; cx.save(); cx.globalCompositeOperation = 'lighter'; cx.fillStyle = `rgba(110,255,130,${0.16 + 0.06 * Math.sin(c.t * 3)})`; cx.beginPath(); cx.arc(LXX, FL - 30, 110, 0, 7); cx.fill(); cx.restore(); sprite(IMG.lamp, LXX, FL + 2, 0.45, true, 0.5); }
+  if (s.floorLamp && !(s.floorLamp === 'poof' && c.t > 2.05)) { const FL = ((s.bg || '').startsWith('lamphall') || s.bg === 'swirl2') ? 705 : FLOOR_Y, LXX = FL === 705 ? 430 : 470; cx.save(); cx.globalCompositeOperation = 'lighter'; cx.fillStyle = `rgba(110,255,130,${0.16 + 0.06 * Math.sin(c.t * 3)})`; cx.beginPath(); cx.arc(LXX, FL - 30, 110, 0, 7); cx.fill(); cx.restore(); sprite(IMG.lamp, LXX, FL + 2, 0.45, true, 0.5); }
   cx.restore();
   // Ajax always faces whoever else is in the shot (native facing of each drawing: 1 right, -1 left, 0 front)
   const AJAX_FACE = { ajax_stand: 1, ajax_talk: -1, ajax_idle: -1, ajax_nervous: -1, ajax_angry: -1, ajax_cry: -1, ajax_panic: 1 };
@@ -1059,13 +1075,17 @@ function drawCut() {
     const k = Math.min(1, c.t * 3), e = 1 - Math.pow(1 - k, 3);
     if (ch.enter === 'left') x = lerp(-200, ch.x, e); if (ch.enter === 'right') x = lerp(W + 200, ch.x, e);
     if (ch.enter === 'pop') sc *= 0.3 + 0.7 * e;
+    let esx = 1, esy = 1;
+    if (ch.enter === 'lamp') { const sp0 = SPOUT(430, 705), u = Math.min(1, c.t / 1.3), q = u * u * (3 - 2 * u);
+      x = lerp(sp0.x, ch.x, q); y = lerp(sp0.y + 60, y, q); sc *= lerp(0.3, 1, q); esx = lerp(0.3, 1, Math.min(1, u * 1.2)); esy = lerp(2.2, 1, q) * (u >= 1 ? 1 + Math.max(0, 0.08 - (c.t - 1.3) * 0.3) * Math.sin((c.t - 1.3) * 30) : 1);
+      if (u < 1) smokeStream(sp0.x, sp0.y, x, y - 120, '#e2a6ff', 1 - u * 0.5, tt => Math.sin(tt * 8 + game.t * 6)); }
     if (ch.fly) { x = 300 + c.t * 500; y = 520 - Math.sin(Math.min(c.t, 1.2) * 2.6) * 300; rot = c.t * 5; }
     if (ch.float) y = 470 + Math.sin(game.t * 2 + ch.x) * 14; else if (ch.k.startsWith('jennix')) y += Math.sin(game.t * 3 + ch.x) * 6; // only Jennix bobs; people stand still
     if (ch.chair) { cx.fillStyle = '#222'; cx.fillRect(x - 70, y - 120, 140, 18); cx.fillRect(x - 8, y - 104, 16, 70); cx.fillStyle = '#555'; for (let i = -1; i <= 1; i++) { cx.beginPath(); cx.arc(x + i * 50, y - 22, 14, 0, 7); cx.fill(); } }
     if (ch.carpet && IMG.ajax_carpet3d && IMG.ajax_carpet3d.width) { const f = Math.floor(game.t * 9) % 14, dh = 222 * 1.45 * ch.s; cx.save(); cx.translate(x, y - 120); if (ch.flip) cx.scale(-1, 1); { const CF = IMG.ajax_carpet3d.width / 14, CH = IMG.ajax_carpet3d.height; cx.drawImage(IMG.ajax_carpet3d, f * CF, 0, CF, CH, -313 * dh / 222 / 2, -dh * 128 / 222, 313 * dh / 222, dh); } cx.restore(); continue; }
     if (ch.carpet) drawCarpet(x, y - 6, 280, game.t);
     const ajax3d = ch.k.startsWith('ajax_') && ch.k !== 'ajax_lamp';
-    sprite(IMG[ch.k], x, ch.chair ? y - 90 : y, ch.k === 'ajax_stand' ? sc * 1.03 : ajax3d ? sc * 1.5625 : ch.k.startsWith('jennix') ? sc * 1.15 * (JSCALE[ch.k] || 1) : sc, ch.flip, rot);
+    sprite(IMG[ch.k], x, ch.chair ? y - 90 : y, ch.k === 'ajax_stand' ? sc * 1.03 : ajax3d ? sc * 1.5625 : ch.k.startsWith('jennix') ? sc * 1.15 * (JSCALE[ch.k] || 1) : sc, ch.flip, rot, 1, esx, esy);
   }
   cx.lineWidth = 14; cx.strokeStyle = '#111'; cx.strokeRect(7, 7, W - 14, H - 14);
   const full = (s.line || s.cap || ''), shown = (s.cap2 && c.t > s.cap2T) ? s.cap2 : full.slice(0, Math.floor(c.chars));

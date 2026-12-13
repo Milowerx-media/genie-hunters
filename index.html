@@ -25,9 +25,9 @@ ART.music_main = "data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYwLjE
 'use strict';
 // ===================== GENIE HUNTERS v0.2 : carpet flight through town =====================
 const W = 1280, H = 720, GROUND = 610;
-const VERSION = 'v4.17';
+const VERSION = 'v4.18';
 const cv = document.getElementById('game');
-const cx = cv.getContext('2d');
+let cx = cv.getContext('2d'); // swapped briefly when drawing book pages offscreen
 
 // ---------- art ----------
 const IMG = {};
@@ -575,7 +575,7 @@ function startPractice() {
 // ================================================================
 const CUT_OPEN = [
   { bg: 'night', cap: 'The Museum of Antediluvian Oddities. Open since 1896.', chars: [] },
-  { bg: 'int1', cap: 'Ajax and his dad, Pops, live in the basement. Pops runs the place.', chars: [{ k: 'pops_stand', x: 470, s: 0.6 }, { k: 'ajax_stand', x: 800, s: 0.95 }] },
+  { bg: 'int1', cap: 'Ajax and his dad, Pops, live in the basement. Pops runs the place.', chars: [{ k: 'pops_stand', x: 470, s: 0.6 }, { k: 'ajax_stand', x: 800, s: 0.95, flip: true }] },
   { bg: 'int2', cap: 'Thousands of weird oddities. Most of them are half-truths.', chars: [{ k: 'pops_read', x: 176, y: 728, s: 0.95 }] },
   { bg: 'lamphall', anim: 'lampglow', cap: 'But one is VERY real: the Master Lamp. A doorway to Genie Land.', sfx: 'sparkle', chars: [{ k: 'ajax_stand', x: 930, s: 0.95 }] },
   { bg: 'lamphall', who: 'POPS', line: 'Ajax! No skateboarding in the museum. ESPECIALLY not near the lamp.', chars: [{ k: 'pops_stand', x: 330, s: 0.6 }, { k: 'ajax_stand', x: 930, s: 0.95 }] },
@@ -1040,17 +1040,89 @@ function updateBook(dt) {
   const b = game.book; b.t += dt;
   if (b.browse) {
     if (b.flip) b.flip.t += dt;
-    if (pressed('right')) { b.idx = (b.idx + 1) % ORDER.length; SFX.book(); b.flip = { t: 0, dir: 1 }; }
-    if (pressed('left')) { b.idx = (b.idx + ORDER.length - 1) % ORDER.length; SFX.book(); b.flip = { t: 0, dir: -1 }; }
-    for (const p of clickQueue) { if (p.y < 90 && p.x > 1180) { game.state = b.from; game.book = null; clickQueue = []; return; } b.idx = (b.idx + (p.x > 640 ? 1 : ORDER.length - 1)) % ORDER.length; b.flip = { t: 0, dir: p.x > 640 ? 1 : -1 }; SFX.book(); }
+    const N = BOOK_PAGES.length, turn = d => { if (b.flip && b.flip.t < FLIP_T * 0.6) return; b.flip = { t: 0, dir: d, from: b.idx }; b.idx = (b.idx + d + N) % N; SFX.book(); };
+    if (pressed('right')) turn(1);
+    if (pressed('left')) turn(-1);
+    for (const p of clickQueue) { if (p.y < 90 && p.x > 1180) { game.state = b.from; game.book = null; clickQueue = []; return; } turn(p.x > 640 ? 1 : -1); }
     clickQueue = [];
     if (pressed('b') || pressed('back') || pressed('pause')) { game.state = b.from; game.book = null; }
     return;
   }
   if (b.t > 1.4 && (pressed('a') || clickQueue.length)) { clickQueue = []; const f = b.then; game.book = null; game.state = 'play'; if (f) f(); }
 }
+
+// ---- book pages are painted once onto their own canvas, so a turning page can carry the art and bend it ----
+const FLIP_T = 0.7, SPREAD_K = 1.5;
+function bookSpread(b, idx) {
+  const page = b.browse ? BOOK_PAGES[idx] : { color: b.type }, known = b.browse ? !!SAVE.met[page.color] : true;
+  const key = (page.art || page.color) + '|' + (known ? 1 : 0) + '|' + (SAVE.caught[page.color] || 0) + '|' + (b.browse ? idx : 'x');
+  game.spreads = game.spreads || {}; if (game.spreads[key]) return game.spreads[key];
+  const c = document.createElement('canvas'); c.width = 1080 * SPREAD_K; c.height = 620 * SPREAD_K; const q = c.getContext('2d');
+  q.scale(SPREAD_K, SPREAD_K); q.translate(-100, -60);
+  const keep = cx; cx = q; try { drawSpread(page, known, b.browse ? idx : -1); } finally { cx = keep; }
+  if (Object.keys(game.spreads).length > 40) game.spreads = {};
+  game.spreads[key] = c; return c;
+}
+function drawSpread(page, known, idx) {
+  const type = page.color, G = GENIES[type], TOP = 60, PW = 540, PH = 620;
+  const lg = cx.createLinearGradient(100, 0, 640, 0); lg.addColorStop(0, '#efdcb2'); lg.addColorStop(0.94, '#f6e8c6'); lg.addColorStop(1, '#d9c18e'); cx.fillStyle = lg; cx.fillRect(100, TOP, PW, PH);
+  const pg = cx.createLinearGradient(640, 0, 1180, 0); pg.addColorStop(0, '#d9c18e'); pg.addColorStop(0.06, '#f6e8c6'); pg.addColorStop(1, '#f1dfb6'); cx.fillStyle = pg; cx.fillRect(640, TOP, PW, PH);
+  cx.strokeStyle = 'rgba(120,80,30,0.25)'; cx.lineWidth = 2; cx.strokeRect(124, TOP + 22, PW - 48, PH - 44); cx.strokeRect(664, TOP + 22, PW - 48, PH - 44);
+  if (idx >= 0) { text(String(idx * 2 + 1), 140, 655, 16, '#8a6a40', 'center', 'normal', false, 'Georgia, serif'); text(String(idx * 2 + 2), 1140, 655, 16, '#8a6a40', 'center', 'normal', false, 'Georgia, serif'); }
+  if (!page.art) {
+  const lx = 365, ly = 380;
+    cx.beginPath(); cx.arc(lx, ly - 20, 190, 0, 7); cx.fillStyle = known ? COLORS[type] + '33' : '#00000022'; cx.fill();
+    const img = IMG[G.art]; const sc = Math.min(340 / img.width, 340 / img.height);
+    if (known) sprite(img, lx, ly + 150, sc * (1 + Math.sin(game.t * 2) * 0.02), false, Math.sin(game.t * 1.5) * 0.03);
+    else sprite(tinted(img, '#2b2018'), lx, ly + 150, sc);
+    const rx = 700;
+    text(known ? G.name.toUpperCase() : '? ? ?', rx, 135, 44, '#3a2010', 'left', 'bold', false, 'Georgia, serif');
+    if (known) {
+      text(type.charAt(0).toUpperCase() + type.slice(1) + ' genie', rx, 182, 24, COLORS[type], 'left', 'bold', true);
+      text('PRESS', rx, 250, 26, '#3a2010', 'left', 'bold', false); badge(type, rx + 160, 250, 46);
+      { const nm = [...new Set((VARIANTS[type] || []).map(k => GENIE_NAMES[k]).filter(Boolean))]; text(nm.length ? 'Known: ' + nm.join(', ') : 'Hits: small 1, medium 2, large 3', rx, 310, nm.length > 3 ? 18 : 22, '#3a2010', 'left', 'normal', false); }
+      wrapLines(G.behavior, 480, 22, 'normal').forEach((l, i) => text(l, rx, 360 + i * 30, 22, '#3a2010', 'left', 'normal', false));
+      cx.save(); cx.translate(rx + 230, 535); cx.rotate(-0.04); text(G.note, 0, 0, 22, '#7a2bb0', 'center', 'normal', false, '"Comic Sans MS", "Chalkboard SE", cursive'); cx.restore();
+      const n = SAVE.caught[type] || 0;
+      if (n > 0) { cx.save(); cx.translate(rx + 400, 160); cx.rotate(0.2); cx.lineWidth = 4; cx.strokeStyle = '#c0392b'; rr(-90, -32, 180, 64, 8); cx.stroke(); text('SENT HOME: ' + n, 0, 0, 20, '#c0392b', 'center', 'bold', false); cx.restore(); }
+    } else wrapLines('You haven\'t met this genie yet. Keep hunting.', 480, 24, 'normal').forEach((l, i) => text(l, rx, 230 + i * 32, 24, '#3a2010', 'left', 'normal', false));
+  
+  } else {
+    const info = BOOK_INFO[page.art], img = IMG[page.art], col = COLORS[type];
+    const glow = cx.createRadialGradient(370, 330, 20, 370, 330, 240); glow.addColorStop(0, known ? col + '55' : '#00000022'); glow.addColorStop(1, 'rgba(0,0,0,0)'); cx.fillStyle = glow; cx.fillRect(100, 60, 540, 620);
+    if (img && img.width) { const sc = Math.min(430 / img.width, 470 / img.height); sprite(known ? img : tinted(img, '#2b2018'), 370, 590, sc); }
+    text(G.name.toUpperCase() + 'S', 370, 112, 20, col, 'center', 'bold', true);
+    const rx = 700;
+    text(known ? info[0] : '? ? ?', rx, 140, info[0].length > 16 ? 36 : 44, '#3a2010', 'left', 'bold', false, 'Georgia, serif');
+    if (known) {
+      text(info[1], rx, 188, 22, col, 'left', 'bold', true);
+      cx.fillStyle = 'rgba(120,80,30,0.35)'; cx.fillRect(rx, 212, 440, 2);
+      wrapLines(info[2], 440, 25, 'normal', 'Georgia, serif').forEach((l, i) => text(l, rx, 252 + i * 36, 25, '#3a2010', 'left', 'normal', false, 'Georgia, serif'));
+      text('PRESS', rx, 600, 24, '#3a2010', 'left', 'bold', false); badge(type, rx + 140, 600, 40);
+    } else wrapLines('You have not met a ' + type + ' genie yet. Keep hunting to fill in this page.', 440, 24, 'normal').forEach((l, i) => text(l, rx, 240 + i * 34, 24, '#3a2010', 'left', 'normal', false));
+  }
+  const gg = cx.createLinearGradient(610, 0, 670, 0); gg.addColorStop(0, 'rgba(90,60,20,0)'); gg.addColorStop(0.5, 'rgba(90,60,20,0.35)'); gg.addColorStop(1, 'rgba(90,60,20,0)'); cx.fillStyle = gg; cx.fillRect(610, TOP, 60, PH);
+}
+// a real page turn: the page lifts toward you, its picture bends and stretches with it, then it lands
+function drawPageTurn(b, cur) {
+  const prev = bookSpread(b, b.flip.from), K = SPREAD_K, PW = 540, PH = 620, TOP = 60, spine = 640, n = 60;
+  const t = clamp(b.flip.t / FLIP_T, 0, 1), k = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2, fwd = b.flip.dir > 0;
+  const half = (src, right) => cx.drawImage(src, (right ? PW : 0) * K, 0, PW * K, PH * K, right ? spine : spine - PW, TOP, PW, PH);
+  half(fwd ? prev : cur, false); half(fwd ? cur : prev, true);
+  const a = fwd ? Math.PI * k : Math.PI * (1 - k), front = a < Math.PI / 2, lift = Math.sin(a), cw = Math.cos(a) * PW;
+  const src = front ? (fwd ? prev : cur) : (fwd ? cur : prev);
+  // shadow the turning page throws on the page underneath
+  cx.fillStyle = `rgba(40,20,0,${0.28 * lift})`; if (front) cx.fillRect(spine, TOP, PW * (1 - Math.cos(a)) + 40 * lift, PH); else cx.fillRect(spine - PW * (1 + Math.cos(a)) - 40 * lift, TOP, PW * (1 + Math.cos(a)) + 40 * lift, PH);
+  for (let i = 0; i < n; i++) {
+    const u0 = i / n, u1 = (i + 1) / n, bend = u => u + 0.18 * lift * u * (1 - u); // the paper curls a little as it lifts
+    const x0 = spine + cw * bend(u0), x1 = spine + cw * bend(u1), hh = PH * (1 + 0.28 * lift * Math.sin(u1 * Math.PI / 2)), y = 370 - hh / 2 + 10 - 18 * lift * u1;
+    const sx = front ? (PW + u0 * PW) : (PW - u1 * PW);
+    cx.drawImage(src, sx * K, 0, (PW / n) * K + 1, PH * K, Math.min(x0, x1), y, Math.abs(x1 - x0) + 0.9, hh);
+    const sh = (front ? 0.08 : 0.16) * lift + 0.22 * lift * (1 - u1); cx.fillStyle = `rgba(60,35,10,${sh})`; cx.fillRect(Math.min(x0, x1), y, Math.abs(x1 - x0) + 0.9, hh);
+  }
+}
 function drawBook() {
-  const b = game.book; const type = b.browse ? ORDER[b.idx] : b.type; const G = GENIES[type];
+  const b = game.book; const type = b.browse ? BOOK_PAGES[b.idx].color : b.type; const G = GENIES[type];
   const known = b.browse ? !!SAVE.met[type] : true;
   cx.fillStyle = 'rgba(0,0,0,0.6)'; cx.fillRect(0, 0, W, H);
   // ---- a real-looking book: your cover swings open on its spine, then the pages are the genie entry ----
@@ -1078,32 +1150,15 @@ function drawBook() {
   }
   // gutter shadow down the middle
   if (ok >= 1) { const gg = cx.createLinearGradient(spine - 30, 0, spine + 30, 0); gg.addColorStop(0, 'rgba(90,60,20,0)'); gg.addColorStop(0.5, 'rgba(90,60,20,0.35)'); gg.addColorStop(1, 'rgba(90,60,20,0)'); cx.fillStyle = gg; cx.fillRect(spine - 30, TOP, 60, PH); }
-  // a page turning when you flip through the book
-  if (b.flip && b.flip.t < 0.45) { const k = ease(b.flip.t / 0.45), a = b.flip.dir > 0 ? Math.PI * k : Math.PI * (1 - k), fw = Math.cos(a) * PW, hh = PH * (1 + 0.12 * Math.sin(a));
-    cx.fillStyle = '#f3e3bd'; cx.fillRect(Math.min(spine, spine + fw), 370 - hh / 2, Math.abs(fw) + 1, hh); cx.fillStyle = `rgba(0,0,0,${0.18 * Math.sin(a)})`; cx.fillRect(Math.min(spine, spine + fw), 370 - hh / 2, Math.abs(fw) + 1, hh); }
   cx.restore();
   if (ok < 1) return;
-  const open = 1; cx.save(); cx.globalAlpha = Math.min(1, (b.t - 1.25) * 4);
+  const cur = bookSpread(b, b.idx);
+  cx.save(); cx.globalAlpha = Math.min(1, (b.t - 1.25) * 4);
+  if (b.flip && b.flip.t < FLIP_T) drawPageTurn(b, cur); else cx.drawImage(cur, 100, 60, 1080, 620);
   text('THE BOOK OF GENIES', 640, 32, 26, '#ffd86b');
-  const lx = 365, ly = 380;
-  cx.beginPath(); cx.arc(lx, ly - 20, 190, 0, 7); cx.fillStyle = known ? COLORS[type] + '33' : '#00000022'; cx.fill();
-  const img = IMG[G.art]; const sc = Math.min(340 / img.width, 340 / img.height);
-  if (known) sprite(img, lx, ly + 150, sc * (1 + Math.sin(game.t * 2) * 0.02), false, Math.sin(game.t * 1.5) * 0.03);
-  else sprite(tinted(img, '#2b2018'), lx, ly + 150, sc);
-  const rx = 700;
-  text(known ? G.name.toUpperCase() : '? ? ?', rx, 135, 44, '#3a2010', 'left', 'bold', false, 'Georgia, serif');
-  if (known) {
-    text(type.charAt(0).toUpperCase() + type.slice(1) + ' genie', rx, 182, 24, COLORS[type], 'left', 'bold', true);
-    text('PRESS', rx, 250, 26, '#3a2010', 'left', 'bold', false); badge(type, rx + 160, 250, 46);
-    { const nm = [...new Set((VARIANTS[type] || []).map(k => GENIE_NAMES[k]).filter(Boolean))]; text(nm.length ? 'Known: ' + nm.join(', ') : 'Hits: small 1, medium 2, large 3', rx, 310, nm.length > 3 ? 18 : 22, '#3a2010', 'left', 'normal', false); }
-    wrapLines(G.behavior, 480, 22, 'normal').forEach((l, i) => text(l, rx, 360 + i * 30, 22, '#3a2010', 'left', 'normal', false));
-    cx.save(); cx.translate(rx + 230, 535); cx.rotate(-0.04); text(G.note, 0, 0, 22, '#7a2bb0', 'center', 'normal', false, '"Comic Sans MS", "Chalkboard SE", cursive'); cx.restore();
-    const n = SAVE.caught[type] || 0;
-    if (n > 0) { cx.save(); cx.translate(rx + 400, 160); cx.rotate(0.2); cx.lineWidth = 4; cx.strokeStyle = '#c0392b'; rr(-90, -32, 180, 64, 8); cx.stroke(); text('SENT HOME: ' + n, 0, 0, 20, '#c0392b', 'center', 'bold', false); cx.restore(); }
-  } else wrapLines('You haven\'t met this genie yet. Keep hunting.', 480, 24, 'normal').forEach((l, i) => text(l, rx, 230 + i * 32, 24, '#3a2010', 'left', 'normal', false));
   cx.restore();
   if (b.browse) {
-    text('Page ' + (b.idx + 1) + ' of ' + ORDER.length, 640, 690, 20, '#fff'); text('<', 90, 370, 60, '#ffd86b'); text('>', 1190, 370, 60, '#ffd86b');
+    text('Page ' + (b.idx + 1) + ' of ' + BOOK_PAGES.length, 640, 690, 20, '#fff'); text('<', 90, 370, 60, '#ffd86b'); text('>', 1190, 370, 60, '#ffd86b');
     text(inp.touchMode ? 'Tap the sides to flip' : 'Left/Right to flip, B to close', 640, 20, 18, '#ccc');
     if (inp.touchMode) text('X', 1236, 44, 34, '#fff');
   } else if (b.t > 1.4 && Math.sin(game.t * 6) > -0.3) drawPrompt(1130, 690, 'Hunt!');
@@ -1269,6 +1324,43 @@ const JSCALE = { jennix: 1, jennix_talk: 0.96, jennix_magic: 0.88, jennix_lounge
 // names from The Great Compendium of Genies (only the ones we know for sure)
 const GENIE_NAMES = { g_green: 'Razbaz', g_green2: 'Jantaz', g_green3: 'Kelvazan', g_green4: 'Galvazan', g_blue: 'Vaktaz', g_blue5: 'Borozan', g_blue6: 'Thranzan', g_yellow: 'Daxaz', g_yellow2: 'Azjaz', g_yellow3: 'The Argue-Djinns', g_yellow4: 'Marstaz', g_yellow5: 'Kelvazan', g_orange3: 'Hanzan', g_red: 'Malikzan', g_red2: 'Kestaz', g_red3: 'Thranzan', g_red5: 'Zaran', g_purple: 'Ormr', g_purple2: 'Aqquax', g_purple3: 'Geozen', g_purple4: 'Skritch', g_purple5: 'Sylvax', g_purple6: 'Pyrax' };
 const VARIANTS = { green: ['g_green', 'g_green2', 'g_green3', 'g_green4'], red: ['g_red', 'g_red2', 'g_red3', 'g_red4', 'g_red5', 'g_red6'], blue: ['g_blue', 'g_blue2', 'g_blue3', 'g_blue4', 'g_blue5', 'g_blue6'], purple: ['g_purple', 'g_purple2', 'g_purple3', 'g_purple4', 'g_purple5', 'g_purple6'], orange: ['g_orange', 'g_orange2', 'g_orange3', 'g_orange4'], yellow: ['g_yellow', 'g_yellow2', 'g_yellow3', 'g_yellow4', 'g_yellow5'] };
+
+// ---------- who's who: one page per genie in the Book of Genies (from The Great Compendium of Genies, plus a few new faces) ----------
+const BOOK_INFO = {
+  g_green: ['Razbaz', 'Pazdjinn. 1,400 years old', '1,400 years old and allergic to chores. Razbaz tries to conjure cool human stuff to impress everyone, but his half-baked magic keeps producing one wet sock or a wobbly tower of dirty laundry.'],
+  g_green2: ['Jantaz', 'Pazdjinn. 1,200 years old', 'Bubbly, nervous, and a menace at teleporting. When Jantaz panics, her magic misfires and you end up stuck in a wax dummy or with your head in a toaster. A tiny tag-along genie rides on her head and cheers every mistake.'],
+  g_green3: ['Kelvazan (young)', 'Pazdjinn. 1,995 years old', 'A teen party girl with a huge purple mane who copies human celebrities to fit in on Earth. Offer her VIP passes or a spot on reality TV and she will fall for anything.'],
+  g_green4: ['Galvazan', 'Pazdjinn. 1,999 years old', 'One year from turning blue and sure he knows everything about Earth from binge-watching it. He gets his facts wrong constantly, and his friends love correcting him in public.'],
+  g_blue: ['Vaktaz', 'Gromdjinn. Frontline fighter', 'All muscles and zero listening. Vaktaz holds battle briefings with blank walls, refuses directions from anyone, and gets lost in subway tunnels hunting enemies who are not there.'],
+  g_blue2: ['Mustazan', 'Gromdjinn. Drill sergeant', 'A retired drill sergeant who never actually retired. He polishes his antlers, combs his green mustache with a fork, and yells marching orders at pigeons until they fly in formation.'],
+  g_blue3: ['Frostaz', 'Gromdjinn. Ice brawler', 'A chilly Grom who freezes everything he argues with, and he argues with everything. He wears an old turtle shell as armor and swears it is the finest helmet ever made. It is not a helmet.'],
+  g_blue4: ['Bulgaz', 'Gromdjinn. Gate guard', 'A one-eyed bouncer who guards the gates of Genieopolis. His gold chains are so heavy he can barely fly, and the mouth on his tail disagrees with everything the mouth on his face says.'],
+  g_blue5: ['Borozan', 'Gromdjinn. General', 'A frontier general with a saucer-wide body and neon-green hair who solves every problem by charging at it. Jars, portals, paperwork: he punches them all.'],
+  g_blue6: ['Thranzan', 'Gromdjinn. 2,400 years old', 'Patriotism turned up way too loud. Thranzan flexes, snarls at birds, and picks fights with clouds that block his sun. Never put him in a room with another blue genie.'],
+  g_yellow: ['Daxaz', 'Trzdjinn. High roller', 'A flashy big shot in plaid and gold chains who owns three whole dimensions. He dyes his hair a blinding blonde and will not speak to you unless your face is on a billboard.'],
+  g_yellow2: ['Azjaz', 'Trzdjinn. 2,800 years old', 'A bored wish-twister with neon cyan hair. Ask her for something dull and she will grant it in the most annoying way possible, then smirk about it.'],
+  g_yellow3: ['The Argue-Djinns', 'Two-headed Gromdjinn, turning yellow', 'Two heads, one body, zero agreement. This Grom turned yellow but never stopped fighting with itself, so it mostly hovers in place shouting LEFT and RIGHT at the same time.'],
+  g_yellow4: ['Marstaz', 'Trzdjinn. Treasure hoarder', 'A show-off who hoards ancient treasures just to rub them in his neighbors\' faces. He thinks he cannot lose, so challenge him to a trivia game and watch him crumble.'],
+  g_yellow5: ['Kelvazan (grown up)', 'Trzdjinn. 3,400 years old', 'The same party girl, now older and much richer. She throws parties that last a century and will follow a velvet rope anywhere.'],
+  g_orange: ['Torzan', 'Mzdjinn. Collector', 'A stubborn collector who decides things are his and refuses to let go. He once stuck himself to a museum ceiling for a week because he had claimed the building.'],
+  g_orange2: ['Mimzaz', 'Mzdjinn. Gossip', 'Her ears are big enough to hear secrets three towns away. She collects rumors in jars and only uncorks them at the worst possible moment.'],
+  g_orange3: ['Hanzan', 'Mzdjinn. Grump', 'Grumpy, with hair made of real flames. He floats over a mountain of collected junk and yells at young genies to turn their music down and get off his lawn.'],
+  g_orange4: ['Rubaz', 'Mzdjinn. Glamour queen', 'A glamorous genie who swears the old days were better. She collects vintage human lipsticks, every shade, and will hex anyone who touches the display case.'],
+  g_red: ['Malikzan', 'Saldjinn. 5,800 years old', 'Three mouths, one monocle, and an ego bigger than both. He will not budge until you solve his ridiculous riddle, and all three mouths correct you when you get it wrong.'],
+  g_red2: ['Kestaz', 'Saldjinn. 5,200 years old', 'Green snake hair and a grudge for every occasion. Kestaz plans revenge so complicated that her own traps usually catch her first.'],
+  g_red3: ['Thranzan (red)', 'Red Gromdjinn. 2,500 years old', 'He went red on the outside but never calmed down on the inside. Still yelling, still flexing, still losing fights with clouds.'],
+  g_red4: ['Vexzan', 'Saldjinn. Stage magician', 'A dramatic old magician in a giant orange collar. He insists on a drumroll before every spell, and by the time the drumroll ends he has forgotten the spell.'],
+  g_red5: ['Zaran', 'Saldjinn. 5,400 years old', 'Thinks he is royalty. He demands bows, admires his reflection in the Master Lamp for hours, and has not noticed that his magic blasts are firing blanks.'],
+  g_red6: ['Topsaz', 'Saldjinn. Sulker', 'He sulked upside down in a bat cave for so long that he stayed that way. He insists everyone else is upside down and gets very offended when you disagree.'],
+  g_purple: ['Ormr', 'DjinDjinn. Vault guardian', 'An ancient centipede giant with brass-wrapped horns who guards the deepest vaults. He has outlived a dozen empires and reminds you of it constantly.'],
+  g_purple2: ['Aqquax', 'DjinDjinn. Water', 'A twitchy water guardian with an axolotl face who sprays anyone who gets too close. He claims he can flood a city block in seconds. Please do not test it.'],
+  g_purple3: ['Geozen', 'DjinDjinn. Earth', 'A floating cluster of crystals who thinks a century is a short nap. He holds himself together with gravity and is very proud of being unbreakable.'],
+  g_purple4: ['Skritch', 'DjinDjinn. Beast', 'A furry, bat-eared scavenger who never sits still. He can sniff out a gold coin three dimensions away and will bite you for it.'],
+  g_purple5: ['Sylvax', 'DjinDjinn. Wood', 'An old gardener with a tree stump for a head who treats the universe like his yard. He wraps anything interesting in vines so he can study it. Including you.'],
+  g_purple6: ['Pyrax', 'DjinDjinn. Fire', 'A happy fireball who thinks every fight is a game of tag. He leaves purple smoke everywhere and giggles while things melt.'],
+};
+for (const k in BOOK_INFO) GENIE_NAMES[k] = BOOK_INFO[k][0].replace(/ \(.*\)/, '');
+const BOOK_PAGES = ORDER.flatMap(c => [{ color: c }].concat((VARIANTS[c] || []).filter(k => BOOK_INFO[k]).map(k => ({ color: c, art: k }))));
 function genieArt(c) { const v = VARIANTS[c]; return v ? v[Math.floor(Math.random() * v.length)] : GENIES[c].art; }
 function spawnGenie(color, size, x, y, fake = false) {
   if (color === 'red' && !fake && !game.noMini && game.mode === 'level' && game.state === 'play' && !game.boss && !game.done && (game.salCool || 0) <= 0 && Math.random() < 0.18) return startSaldjinn(game.camX + W - 220, 320);

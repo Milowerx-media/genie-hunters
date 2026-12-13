@@ -9,7 +9,15 @@ android {
         versionCode Integer.parseInt(System.getenv('VERSION_CODE') ?: '1')
         versionName System.getenv('VERSION_NAME') ?: '1.0'
     }
-    buildTypes { release { minifyEnabled false } }
+    // when GitHub has the game's private key (the ANDROID_KEYSTORE secret), every build is signed with it,
+    // so each new version installs right over the last one
+    def ks = System.getenv('KEYSTORE_FILE')
+    signingConfigs {
+        game { if (ks) { storeFile file(ks); storePassword 'android'; keyAlias 'geniehunters'; keyPassword 'android'; storeType 'pkcs12' } }
+    }
+    buildTypes {
+        release { minifyEnabled false; signingConfig ks ? signingConfigs.game : signingConfigs.debug }
+    }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     androidResources { noCompress 'html' }
 }

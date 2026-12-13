@@ -18,15 +18,19 @@ jobs:
         run: |
           mkdir -p android/app/src/main/assets
           cp index.html android/app/src/main/assets/index.html
+      - name: Unpack the signing key
+        env: { KS: '${{ secrets.ANDROID_KEYSTORE }}' }
+        run: |
+          if [ -n "$KS" ]; then echo "$KS" | base64 -d > "$RUNNER_TEMP/game.jks"; echo "KEYSTORE_FILE=$RUNNER_TEMP/game.jks" >> "$GITHUB_ENV"; else echo "No ANDROID_KEYSTORE secret yet"; fi
       - name: Build the APK
         working-directory: android
         env:
           VERSION_CODE: ${{ github.run_number }}
           VERSION_NAME: 1.${{ github.run_number }}
-        run: gradle assembleDebug --no-daemon
+        run: gradle assembleRelease --no-daemon
       - name: Publish it as a download
         env: { GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
         run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk GenieHunters.apk
+          cp android/app/build/outputs/apk/release/app-release.apk GenieHunters.apk
           gh release view android >/dev/null 2>&1 || gh release create android --title "Genie Hunters for Android" --notes "Download GenieHunters.apk on your Android phone and open it to install."
           gh release upload android GenieHunters.apk --clobber

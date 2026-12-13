@@ -42,7 +42,7 @@ ART.ajax_fly_wave = "data:image/webp;base64,UklGRhgKAgBXRUJQVlA4WAoAAAAQAAAApwMA
 // ===================== GENIE HUNTERS v0.2 : carpet flight through town =====================
 let W = 1280; const LW = 1280, H = 720, GROUND = 610;
 let SW = 1280, OX = 0; // wide phones: the screen is wider than 1280, so the world view stretches to fill it
-const VERSION = 'v4.40';
+const VERSION = 'v4.41';
 const cv = document.getElementById('game');
 let cx = cv.getContext('2d'); // swapped briefly when drawing book pages offscreen
 
@@ -1529,10 +1529,13 @@ const BOOK_INFO = {
 for (const k in BOOK_INFO) GENIE_NAMES[k] = BOOK_INFO[k][0].replace(/ \(.*\)/, '');
 const BOOK_PAGES = ORDER.flatMap(c => [{ color: c }].concat((VARIANTS[c] || []).filter(k => BOOK_INFO[k]).map(k => ({ color: c, art: k }))));
 function genieArt(c) { const v = VARIANTS[c]; return v ? v[Math.floor(Math.random() * v.length)] : GENIES[c].art; }
+// every regular genie is drawn the same height as Jennix and Ajax, whatever its size class (size only changes how tough it is)
+const GENIE_H = 225, GENIE_MAXW = 330;
+function genieScale(img) { return Math.min(GENIE_H / img.height, GENIE_MAXW / img.width); }
 function spawnGenie(color, size, x, y, fake = false) {
   if (color === 'red' && !fake && !game.noMini && game.mode === 'level' && game.state === 'play' && !game.boss && !game.done && (game.salCool || 0) <= 0 && Math.random() < 0.18) return startSaldjinn(game.camX + W - 220, 320);
   const S = SIZES[size]; const art = genieArt(fake ? 'yellow' : color), img = IMG[art];
-  const g = { art, color, size, fake, x, y, vx: 0, vy: 0, hp: fake ? 1 : color === 'red' ? ({ s: 4, m: 6, l: 8 })[size] || 6 : (color === 'orange' ? Math.max(2, S.hp) : S.hp), scale: S.px / Math.max(img.width, img.height) * (fake ? 0.85 : 1), img, h: 0, t: rand(0, 6), state: 'hover', st: 0, flash: 0, side: Math.random() < 0.5 ? -1 : 1, orb: false, dead: false, taunt: 0, stun: 0, swoopIn: rand(2, 3.8), cool: rand(1.5, 3), alt: rand(-160, 120) };
+  const g = { art, color, size, fake, x, y, vx: 0, vy: 0, hp: fake ? 1 : color === 'red' ? ({ s: 4, m: 6, l: 8 })[size] || 6 : (color === 'orange' ? Math.max(2, S.hp) : S.hp), scale: genieScale(img) * (fake ? 0.85 : 1), img, h: 0, t: rand(0, 6), state: 'hover', st: 0, flash: 0, side: Math.random() < 0.5 ? -1 : 1, orb: false, dead: false, taunt: 0, stun: 0, swoopIn: rand(2, 3.8), cool: rand(1.5, 3), alt: rand(-160, 120) };
   g.h = img.height * g.scale; genies.push(g); burst(x, y - g.h / 2, COLORS[color], 18, 260, 6, 0.6); SFX.sparkle(); g.maxhp = g.maxhp || g.hp; return g;
 }
 function updateGenies(dt) {

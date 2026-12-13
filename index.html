@@ -42,7 +42,7 @@ ART.ajax_fly_wave = "data:image/webp;base64,UklGRhgKAgBXRUJQVlA4WAoAAAAQAAAApwMA
 // ===================== GENIE HUNTERS v0.2 : carpet flight through town =====================
 let W = 1280; const LW = 1280, H = 720, GROUND = 610;
 let SW = 1280, OX = 0; // wide phones: the screen is wider than 1280, so the world view stretches to fill it
-const VERSION = 'v4.39';
+const VERSION = 'v4.40';
 const cv = document.getElementById('game');
 let cx = cv.getContext('2d'); // swapped briefly when drawing book pages offscreen
 
@@ -987,7 +987,7 @@ function drawCutAnim(s, c) {
   }
   if (s.anim === 'poof') { // Jennix flies the rug off the wall, flattens it out and poofs Ajax onto it
     const jx = 330, ax = 880, ay = 520;
-    sprite(IMG.jennix_magic, jx, FLOOR_Y - 20 + Math.sin(t * 2.4) * 8, 0.75 * (JSCALE.jennix_magic || 1));
+    drawJennixCut('jennix_magic', jx, FLOOR_Y + Math.sin(t * 2.4) * 8, 1, false);
     if (t < 0.8) { drawWallRug(RUG_X, RUG_Y, 0, 1, 1); bubble('Rug! COME HERE!', jx + 40, 250); }
     else if (t < 1.7) { const k = Math.min(1, (t - 0.8) / 0.9), e = k * k * (3 - 2 * k);
       drawWallRug(lerp(RUG_X, ax, e), lerp(RUG_Y, ay, e) - Math.sin(e * Math.PI) * 120, -e * Math.PI / 2, 1 - 0.55 * e, 1 - e); }
@@ -1085,6 +1085,7 @@ function drawCut() {
     if (ch.carpet && IMG.ajax_fly_happy && IMG.ajax_fly_happy.width) { const dh = 222 * 1.45 * ch.s; cx.save(); cx.translate(x, y - 120 + 0.22 * dh); if (ch.flip) cx.scale(-1, 1); drawFlyPose(IMG.ajax_fly_happy, game.t, dh / 205); cx.restore(); continue; }
     if (ch.carpet) drawCarpet(x, y - 6, 280, game.t);
     const ajax3d = ch.k.startsWith('ajax_') && ch.k !== 'ajax_lamp';
+    if (ch.k.startsWith('jennix') && JHIP[ch.k]) { drawJennixCut(ch.k, x, y, sc / (ch.s * 0.8), ch.flip, rot, esx, esy); continue; }
     sprite(IMG[ch.k], x, ch.chair ? y - 90 : y, ch.k === 'ajax_stand' ? sc * 1.03 : ajax3d ? sc * 1.5625 : ch.k.startsWith('jennix') ? sc * 1.15 * (JSCALE[ch.k] || 1) : sc, ch.flip, rot, 1, esx, esy);
   }
   cx.lineWidth = 14; cx.strokeStyle = '#111'; cx.strokeRect(7, 7, W - 14, H - 14);
@@ -1478,6 +1479,15 @@ function resolveHit(s) {
 // ================================================================
 // Jennix's 3D poses were rendered at slightly different sizes; these even out her head size
 const JSCALE = { jennix: 1, jennix_talk: 0.96, jennix_magic: 0.88, jennix_lounge: 0.93, jennix_zap: 1.25, jennix_wow: 1.02, jennix_sly: 1.0, jennix_angry: 1.0, jennix_shock: 1.0, jennix_scream: 1.05 };
+
+// Jennix in cutscenes: every pose registered at the hips (top of the tail) and scaled so her head is the same size
+const JHIP = { jennix: [89.2, 202, 1, 190], jennix_talk: [108.5, 230, 0.85, 201], jennix_magic: [124.0, 196, 0.89, 219], jennix_wow: [117.5, 215, 0.89, 207], jennix_sly: [114.8, 195, 1, 174], jennix_angry: [83.5, 209, 1, 170], jennix_scream: [70.5, 176, 0.95, 162], jennix_shock: [188.0, 155, 0.97, 235] }; // hip x, hip y, size fix, original width (images carry an outline pad)
+const JCUT_S = 0.92, JCUT_HIP = (1 - 0.591) * 342 * 0.92; // hip height above her 'feet' line, from the main pose
+function drawJennixCut(k, x, y, mult = 1, flip = false, rot = 0, sx = 1, sy = 1) {
+  const im = IMG[k], r = JHIP[k]; if (!im || !im.width) return false; if (!r) { sprite(im, x, y, JCUT_S * mult * (JSCALE[k] || 1), flip, rot, 1, sx, sy); return true; }
+  const S = JCUT_S * r[2] * mult, w = im.width * S, h = im.height * S, hipY = y - JCUT_HIP * mult;
+  cx.save(); cx.translate(x, hipY); if (rot) cx.rotate(rot); cx.scale((flip ? -1 : 1) * sx, sy); const pad = (im.width - r[3]) / 2; cx.drawImage(im, -(r[0] + pad) * S, -(r[1] + pad) * S, w, h); cx.restore(); return true;
+}
 // names from The Great Compendium of Genies (only the ones we know for sure)
 const GENIE_NAMES = { g_green: 'Razbaz', g_green2: 'Jantaz', g_green3: 'Kelvazan', g_green4: 'Galvazan', g_blue: 'Vaktaz', g_blue5: 'Borozan', g_blue6: 'Thranzan', g_yellow: 'Daxaz', g_yellow2: 'Azjaz', g_yellow3: 'The Argue-Djinns', g_yellow4: 'Marstaz', g_yellow5: 'Kelvazan', g_orange3: 'Hanzan', g_red: 'Malikzan', g_red2: 'Kestaz', g_red3: 'Thranzan', g_red5: 'Zaran', g_purple: 'Ormr', g_purple2: 'Aqquax', g_purple3: 'Geozen', g_purple4: 'Skritch', g_purple5: 'Sylvax', g_purple6: 'Pyrax' };
 const VARIANTS = { green: ['g_green', 'g_green2', 'g_green3', 'g_green4'], red: ['g_red', 'g_red2', 'g_red3', 'g_red4', 'g_red5', 'g_red6'], blue: ['g_blue', 'g_blue2', 'g_blue3', 'g_blue4', 'g_blue5', 'g_blue6'], purple: ['g_purple', 'g_purple2', 'g_purple3', 'g_purple4', 'g_purple5', 'g_purple6'], orange: ['g_orange', 'g_orange2', 'g_orange3', 'g_orange4'], yellow: ['g_yellow', 'g_yellow2', 'g_yellow3', 'g_yellow4', 'g_yellow5'] };

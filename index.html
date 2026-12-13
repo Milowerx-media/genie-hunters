@@ -38,7 +38,7 @@ ART.bg_gl_palace = "data:image/webp;base64,UklGRsCBAQBXRUJQVlA4ILSBAQCwYwedASpAB
 // ===================== GENIE HUNTERS v0.2 : carpet flight through town =====================
 let W = 1280; const LW = 1280, H = 720, GROUND = 610;
 let SW = 1280, OX = 0; // wide phones: the screen is wider than 1280, so the world view stretches to fill it
-const VERSION = 'v4.23';
+const VERSION = 'v4.24';
 const cv = document.getElementById('game');
 let cx = cv.getContext('2d'); // swapped briefly when drawing book pages offscreen
 
@@ -582,7 +582,7 @@ function startLevel(idx) {
   if (typeof idx !== 'number') idx = game.levelIdx || 0;
   resetRun(); const L = LEVELS[idx]; game.levelIdx = idx; game.mode = 'level'; game.boss = null; if (P) P.rug = null; game.bossBanner = 0; game.headSwap = 0; game.salCool = 20; game.spawnQueueHeld = null; game.cleared = false; game.clearBanner = 0; game.level = L; game.unlocked = ['green', 'red', 'blue', 'yellow']; game.bossSpawned = false; game.bossDone = false; game.ambT = 3;
   ensureTheme(L.theme, L.length);
-  P = newPlayer(300, 380); J = newJennix(); game.alt = 0; game.planes = []; game.planeT = 6; if (L.walk) setWalk();
+  P = newPlayer(300, 380); J = newJennix(); game.alt = 0; game.altPrev = 0; game.planes = []; game.planeT = 6; game.vultures = []; game.vultT = 5; if (L.walk) setWalk();
   for (const s of L.salts) pickups.push({ kind: 'salt', x: s.x, y: s.y, got: false });
   for (const a of L.artifacts) pickups.push({ kind: 'art', x: a.x, y: a.y, name: a.name, got: false });
   game.camX = 0; game.state = 'play'; startMusic(L.theme);
@@ -1362,6 +1362,7 @@ function launchBlast(c) {
   let best = null, bd = 1e9;
   for (const g of genies) { if (g.orb || g.dead || g.flee || g.color !== c) continue; const d = Math.hypot(g.x - p.x, g.y - p.y); if (d < bd && d < 1400) { bd = d; best = g; } }
   if (!best) best = nearestAny();
+  { const v = nearestVulture(); if (v && (v.state === 'latched' || !best || Math.hypot(v.x - p.x, v.y - p.y) < Math.hypot(best.x - p.x, best.y - p.y))) best = v; } // vultures get cooked first
   if (best) p.face = best.x >= p.x ? 1 : -1;
   const l2 = lampPos();
   shots.push({ x: l2.x, y: l2.y, c, tgt: best, vx: p.face * 1300, vy: 0, life: best ? 2 : 0.7, trail: [], blast: true, len: 230, seed: rand(0, 10), age: 0 });
@@ -1381,6 +1382,7 @@ function updateShots(dt) {
 }
 function resolveHit(s) {
   const g = s.tgt;
+  if (g.vulture) { if (g.state !== 'cooked') cookVulture(g); return; }
   if (s.jen) {
     g.reel = 0.9; g.vx += Math.sign(g.x - J.x || 1) * 180; g.vy = (g.vy || 0) - 60;
     if (!s.dmg) { burst(s.x, s.y, '#fff27a', 8, 200, 4, 0.3); tone(1700, 0.05, 'square', 0.03, -600); return; }
@@ -2392,9 +2394,10 @@ function drawMuseum(cam, t) {
 function drawSkyClimb(cam, t) {
   const alt = game.alt || 0, k = Math.min(1, alt / 13000);
   const top = k < 0.5 ? lerpCol('#5fb2ff', '#ff8a5c', k * 2) : lerpCol('#ff8a5c', '#120a38', (k - 0.5) * 2), bot = k < 0.5 ? lerpCol('#cfe9ff', '#ffd29a', k * 2) : lerpCol('#ffd29a', '#3b2a7a', (k - 0.5) * 2);
-  const g = cx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, top); g.addColorStop(1, bot); cx.fillStyle = g; cx.fillRect(0, 0, W, H);
+  const g = cx.createLinearGradient(0, -200, 0, H + 200); g.addColorStop(0, top); g.addColorStop(1, bot); cx.fillStyle = g; cx.fillRect(-600, -300, W + 1200, H + 600);
   if (k > 0.55) { cx.fillStyle = `rgba(255,255,255,${(k - 0.55) * 2})`; for (let i = 0; i < 70; i++) { const sx = (i * 197) % W, sy = ((i * 131 + alt * 0.05) % (H + 20)) - 10; cx.fillRect(sx, sy, 2, 2); } }
-  if (alt < 1500) { cx.save(); cx.translate(0, alt * 0.55); drawTown(cam, t); cx.restore(); } // Main Street sinking below you
+  if (alt < 1750) { cx.save(); cx.translate(0, alt * 0.55); drawTown(cam, t); cx.restore(); cloudBank(alt * 0.55, t); } // Main Street sinking below a bank of clouds
+  { const tr = cx.getTransform(); const keepW = W; W = LW; cx.translate(OX, 0); drawCliffs(alt, t, k); W = keepW; cx.setTransform(tr); }
   const tint = k < 0.5 ? 1 : 1 - (k - 0.5) * 0.9; // clouds go dusky as night comes
   cloudLayer(alt, 0, tint); cloudLayer(alt, 1, tint);
   hazeBand(alt, 0.18);
@@ -2428,8 +2431,94 @@ function hazeBand(alt, a) { // drifting mist bands
     g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, `rgba(255,255,255,${a})`); g.addColorStop(1, 'rgba(255,255,255,0)'); cx.fillStyle = g; cx.fillRect(0, y - 90, W, 180); }
 }
 function lerpCol(a, b, k) { const pa = [1, 3, 5].map(i => parseInt(a.substr(i, 2), 16)), pb = [1, 3, 5].map(i => parseInt(b.substr(i, 2), 16)); return 'rgb(' + pa.map((v, i) => Math.round(v + (pb[i] - v) * k)).join(',') + ')'; }
+// ---------- the climb: a bank of clouds swallows the town, cliffs rise on both sides, and vultures live on the ledges ----------
+function cloudBank(y, t) {
+  if (!CLOUD_SPRITES) makeClouds();
+  const g = cx.createLinearGradient(0, y - 230, 0, y + 170); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.45, 'rgba(250,252,255,0.97)'); g.addColorStop(0.75, 'rgba(250,252,255,0.97)'); g.addColorStop(1, 'rgba(250,252,255,0)');
+  cx.fillStyle = g; cx.fillRect(-600, y - 230, W + 1200, 400);
+  for (let i = -3; i < 10; i++) { const img = CLOUD_SPRITES[(i + 7) % 5], x = i * 230 + Math.sin(t * 0.4 + i) * 30 - 200, yy = y - 250 + (((i % 2) + 2) % 2) * 60; cx.drawImage(img, x, yy, 620, 300); }
+}
+const LEDGE_GAP = 560;
+function cliffWidth(side, yw) { return 95 + 45 * Math.sin(yw * 0.0042 + side * 2.1) + 25 * Math.sin(yw * 0.013 + side) + 12 * Math.sin(yw * 0.041 + side * 3); }
+function ledgeAt(side, yw) { const m = ((yw + side * 280) % LEDGE_GAP + LEDGE_GAP) % LEDGE_GAP; return m < 40 ? Math.sin(m / 40 * Math.PI) * 70 : 0; }
+function drawCliffs(alt, t, night) {
+  const mg = (W / SKY_ZOOM - W) / 2 + 60, dark = 1 - night * 0.55, rgb = (r, g, b) => `rgb(${r * dark | 0},${g * dark | 0},${b * dark | 0})`;
+  for (const side of [0, 1]) {
+    cx.beginPath(); const x0 = side ? W + mg : -mg; cx.moveTo(x0, -400);
+    for (let y = -400; y <= H + 400; y += 14) { const yw = y - alt, w = cliffWidth(side, yw) + ledgeAt(side, yw); cx.lineTo(side ? W - w : w, y); }
+    cx.lineTo(x0, H + 400); cx.closePath();
+    const g = cx.createLinearGradient(side ? W + mg : -mg, 0, side ? W - 220 : 220, 0); g.addColorStop(0, rgb(70, 55, 45)); g.addColorStop(1, rgb(150, 118, 88));
+    cx.save(); cx.fillStyle = g; cx.fill(); cx.lineWidth = 4; cx.strokeStyle = 'rgba(40,25,15,0.8)'; cx.stroke();
+    cx.clip(); cx.strokeStyle = 'rgba(40,25,15,0.35)'; cx.lineWidth = 3; // cracks and rock layers
+    const sh = ((alt % 70) + 70) % 70;
+    for (let y = -420; y < H + 420; y += 70) { const yy = y + sh, seed = Math.floor((y - alt + sh) / 70); cx.beginPath(); cx.moveTo(side ? W + mg : -mg, yy); cx.lineTo(side ? W - 160 : 160, yy + 16 * Math.sin(seed * 1.7)); cx.stroke(); }
+    cx.restore();
+    for (let y = -400; y < H + 400; y += 14) { const yw = y - alt; if (ledgeAt(side, yw) > 66) { const w = cliffWidth(side, yw) + 70, nx = side ? W - w - 6 : w - 64;
+        cx.fillStyle = rgb(110, 86, 60); cx.fillRect(nx, y + 10, 70, 12); // a twiggy nest on the ledge
+        cx.strokeStyle = '#6b4a2a'; cx.lineWidth = 3; for (let n = 0; n < 6; n++) { cx.beginPath(); cx.moveTo(nx + n * 10, y + 4); cx.lineTo(nx + n * 10 + 18, y + 14); cx.stroke(); } } }
+  }
+}
+function updateVultures(dt) {
+  if (!game.level || !game.level.vertical || game.done) return;
+  game.vultures = game.vultures || []; const climb = clamp((game.alt || 0) - (game.altPrev || 0), 0, 30); game.altPrev = game.alt || 0;
+  game.vultT = (game.vultT == null ? 5 : game.vultT) - dt;
+  if (game.vultT <= 0 && game.vultures.filter(v => v.state !== 'cooked').length < 3) { game.vultT = rand(5, 8.5);
+    const side = Math.random() < 0.5 ? 0 : 1, y = rand(80, 260), w = cliffWidth(side, y - game.alt) + 30;
+    game.vultures.push({ vulture: true, side, x: game.camX + (side ? W - w : w), y, h: 70, state: 'perch', t: 0, wait: rand(0.8, 1.8), peck: 1.4, dead: false });
+    tone(220, 0.4, 'sawtooth', 0.03, 80); }
+  const p = P, latched = game.vultures.filter(v => v.state === 'latched').length;
+  if (latched) { p.y = Math.min(p.y + 70 * latched * dt, GROUND - 20); } // they weigh you down
+  for (const v of game.vultures) {
+    v.t += dt;
+    if (v.state === 'perch') { v.y += climb; if (v.t > v.wait) { v.state = 'swoop'; v.t = 0; tone(300, 0.3, 'sawtooth', 0.04, -150); } }
+    else if (v.state === 'swoop') { const tx = p.x - 40 * (v.side ? -1 : 1), ty = p.y - 120, dx = tx - v.x, dy = ty - v.y, d = Math.hypot(dx, dy) || 1, sp = 430;
+      v.x += dx / d * sp * dt; v.y += dy / d * sp * dt;
+      if (d < 40 && !(p.inv > 0.3)) { v.state = 'latched'; v.off = (game.vultures.filter(q => q.state === 'latched').length % 2 ? 1 : -1) * 55; floater('A VULTURE! SHOOT IT!', p.x, p.y - 200, '#ffb03c', 26); }
+      if (v.t > 6) v.state = 'leave'; }
+    else if (v.state === 'latched') { v.x = p.x + v.off; v.y = p.y - 105 + Math.abs(Math.sin(v.t * 9)) * 6; v.peck -= dt;
+      if (v.peck <= 0) { v.peck = 2.6; floater('PECK!', v.x, v.y - 60, '#fff', 22); tone(1200, 0.05, 'square', 0.05); game.shake = Math.max(game.shake || 0, 0.15); hurtPlayer(v.x); } }
+    else if (v.state === 'leave') { v.y -= 300 * dt; v.x += (v.side ? 1 : -1) * 200 * dt; }
+    else if (v.state === 'cooked') { v.vy += 1400 * dt; v.y += v.vy * dt; v.x += v.vx * dt; v.rot += v.spin * dt; }
+  }
+  game.vultures = game.vultures.filter(v => v.y < H + 500 && v.y > -500);
+}
+function nearestVulture() { const p = P; let best = null, bd = 560; for (const v of game.vultures || []) { if (v.state === 'cooked' || v.state === 'leave') continue; const d = v.state === 'latched' ? 0 : Math.hypot(v.x - p.x, v.y - p.y); if (d < bd) { bd = d; best = v; } } return best; }
+function cookVulture(v) {
+  v.state = 'cooked'; v.dead = true; v.vy = -520; v.vx = rand(-120, 120); v.rot = 0; v.spin = rand(-6, 6);
+  game.score += 150; floater('COOKED! +150', v.x, v.y - 70, '#ffb03c', 28); burst(v.x, v.y - 30, '#ffb03c', 24, 300, 6, 0.5); burst(v.x, v.y - 30, '#fff', 12, 200, 4, 0.4); noise(0.4, 0.07); tone(500, 0.2, 'triangle', 0.08, -200, 0.1);
+}
+function drawVultures() {
+  for (const v of game.vultures || []) {
+    const x = v.x - game.camX, y = v.y; cx.save(); cx.translate(x, y);
+    if (v.state === 'cooked') { cx.rotate(v.rot); drawTurkey(); cx.restore(); continue; }
+    const face = v.state === 'latched' ? (v.off > 0 ? -1 : 1) : (v.state === 'swoop' ? (P.x > v.x ? 1 : -1) : (v.side ? -1 : 1)); cx.scale(face * 1.2, 1.2);
+    const flap = v.state === 'perch' ? 0.15 : v.state === 'latched' ? 0.4 + Math.sin(v.t * 16) * 0.3 : Math.sin(v.t * 11);
+    cx.lineJoin = 'round'; cx.strokeStyle = '#1b120c'; cx.lineWidth = 3;
+    for (const s of [-1, 1]) { cx.save(); cx.rotate(s < 0 ? -0.3 - flap * 0.5 : 0.25 + flap * 0.5); cx.fillStyle = s < 0 ? '#3b2a20' : '#4a3628'; // wings
+      cx.beginPath(); cx.moveTo(-6, -8); cx.quadraticCurveTo(-60, -60 * s - 10, -95, -20 * s - 30); cx.lineTo(-70, -12 * s - 6); cx.lineTo(-80, -2 * s); cx.lineTo(-55, 4); cx.closePath(); cx.fill(); cx.stroke(); cx.restore(); }
+    cx.fillStyle = '#3b2a20'; cx.beginPath(); cx.ellipse(0, 0, 34, 24, -0.2, 0, 7); cx.fill(); cx.stroke(); // body
+    cx.fillStyle = '#f3efe6'; cx.beginPath(); cx.ellipse(20, -16, 16, 12, 0, 0, 7); cx.fill(); // feather ruff
+    cx.strokeStyle = '#7a4a3a'; cx.lineWidth = 6; cx.beginPath(); cx.moveTo(22, -20); cx.quadraticCurveTo(34, -40, 44, -38); cx.stroke(); // bald neck
+    const pk = v.state === 'latched' ? Math.max(0, Math.sin(v.t * 9)) * 10 : 0; cx.save(); cx.translate(46 + pk * 0.4, -40 + pk);
+    cx.fillStyle = '#e07a6a'; cx.strokeStyle = '#1b120c'; cx.lineWidth = 2.5; cx.beginPath(); cx.ellipse(0, 0, 12, 10, 0, 0, 7); cx.fill(); cx.stroke(); // bald pink head
+    cx.fillStyle = '#e8c95a'; cx.beginPath(); cx.moveTo(9, -4); cx.quadraticCurveTo(26, -2, 22, 12); cx.lineTo(10, 4); cx.closePath(); cx.fill(); cx.stroke(); // hooked beak
+    cx.fillStyle = '#fff'; cx.beginPath(); cx.arc(2, -3, 4, 0, 7); cx.fill(); cx.fillStyle = '#000'; cx.beginPath(); cx.arc(3, -3, 2, 0, 7); cx.fill(); cx.restore();
+    cx.strokeStyle = '#c9a14a'; cx.lineWidth = 3; cx.beginPath(); cx.moveTo(-4, 20); cx.lineTo(-8, 34); cx.moveTo(8, 20); cx.lineTo(10, 34); cx.stroke(); // feet
+    cx.restore();
+  }
+}
+function drawTurkey() { // a roast turkey: what's left of a vulture after a lamp blast
+  cx.lineWidth = 3; cx.strokeStyle = '#4a2a10';
+  for (const s of [-1, 1]) { cx.save(); cx.translate(s * 30, -10); cx.rotate(s * 0.6); cx.fillStyle = '#b8642a'; cx.beginPath(); cx.ellipse(0, -18, 14, 22, 0, 0, 7); cx.fill(); cx.stroke();
+    cx.fillStyle = '#fff'; cx.fillRect(-5, -52, 10, 16); cx.strokeRect(-5, -52, 10, 16); cx.beginPath(); for (let i = -6; i <= 6; i += 4) { cx.moveTo(i, -52); cx.lineTo(i + 2, -60); } cx.stroke(); cx.restore(); }
+  const g = cx.createRadialGradient(-10, -14, 6, 0, 0, 52); g.addColorStop(0, '#f0b060'); g.addColorStop(0.6, '#c06a28'); g.addColorStop(1, '#7a3a12');
+  cx.fillStyle = g; cx.beginPath(); cx.ellipse(0, 0, 48, 34, 0, 0, 7); cx.fill(); cx.stroke();
+  cx.strokeStyle = 'rgba(255,255,255,0.6)'; cx.lineWidth = 3; for (let i = -1; i <= 1; i++) { cx.beginPath(); cx.moveTo(i * 16, -40); cx.quadraticCurveTo(i * 16 + 8, -52, i * 16, -64); cx.stroke(); } // steam
+}
 // ---------- sky traffic: planes, helicopters, blimps, hot air balloons, bird flocks ----------
-const SKY_TYPES = { plane: { sp: 1150, w: 130, h: 50, warn: 1.4 }, heli: { sp: 520, w: 110, h: 60, warn: 1.2 }, blimp: { sp: 230, w: 230, h: 70, warn: 1.0 }, balloon: { sp: 210, w: 70, h: 90, warn: 1.3 }, birds: { sp: 720, w: 40, h: 30, warn: 1.0 } };
+const SKY_ZOOM = 0.8;
+// sizes next to Ajax: a jet nearly fills the screen, the blimp is a wall, birds are about as wide as his arms
+const SKY_TYPES = { plane: { sp: 1250, w: 470, h: 70, warn: 1.6, s: 3.6 }, heli: { sp: 520, w: 260, h: 115, warn: 1.4, s: 2.4 }, blimp: { sp: 210, w: 560, h: 190, warn: 1.6, s: 2.6 }, balloon: { sp: 190, w: 150, h: 230, warn: 1.5, s: 2.0 }, birds: { sp: 680, w: 60, h: 40, warn: 1.0, s: 1.8 } };
 function updatePlanes(dt) {
   if (!game.level || !game.level.vertical || game.done || (game.boss && game.boss.mini)) return;
   game.planeT -= dt;
@@ -2438,9 +2527,9 @@ function updatePlanes(dt) {
     const type = pool[Math.floor(Math.random() * pool.length)], T = SKY_TYPES[type], dir = Math.random() < 0.5 ? 1 : -1;
     game.planeT = rand(3.5, 6.5);
     const o = { type, dir, warn: T.warn, hit: false, t: 0, c: ['#e63946', '#1d6fd1', '#2a9d8f', '#f4a261', '#8e44ad'][Math.floor(Math.random() * 5)] };
-    if (type === 'balloon') { o.x = clamp(P.x - game.camX + rand(-80, 80), 120, W - 120); o.y = -140; o.vx = rand(-40, 40); o.vy = T.sp; }
-    else { o.y = clamp(P.y - 50 + rand(-60, 60), 110, 580); o.x = dir > 0 ? -300 : W + 300; o.vx = dir * T.sp; o.vy = 0; }
-    if (type === 'birds') o.flock = [0, 1, 2, 3, 4].map(i => ({ dx: -i * 46 * dir, dy: (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 26, ph: Math.random() * 6 }));
+    if (type === 'balloon') { o.x = clamp(P.x - game.camX + rand(-80, 80), 120, W - 120); o.y = -420; o.vx = rand(-40, 40); o.vy = T.sp; }
+    else { o.y = clamp(P.y - 50 + rand(-60, 60), 110, 580); o.x = dir > 0 ? -900 : W + 900; o.vx = dir * T.sp; o.vy = 0; }
+    if (type === 'birds') o.flock = [0, 1, 2, 3, 4].map(i => ({ dx: -i * 46 * 1.8 * dir, dy: (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 26 * 1.8, ph: Math.random() * 6 }));
     game.planes.push(o); tone(880, 0.12, 'square', 0.05); tone(880, 0.12, 'square', 0.05, 0, 0.25); }
   const px = P.x - game.camX, py = P.y - 50;
   for (const o of game.planes) {
@@ -2450,14 +2539,14 @@ function updatePlanes(dt) {
     const parts = o.flock ? o.flock.map(b => [o.x + b.dx, o.y + b.dy]) : [[o.x, o.y]];
     for (const [bx, by] of parts) if (Math.abs(bx - px) < T.w && Math.abs(by - py) < T.h) { o.hit = true; game.shake = 0.5; hurtPlayer(bx + game.camX, true); break; }
   }
-  game.planes = game.planes.filter(o => o.warn > 0 || (o.x > -500 && o.x < W + 500 && o.y < H + 300));
+  game.planes = game.planes.filter(o => o.warn > 0 || (o.x > -1300 && o.x < W + 1300 && o.y < H + 600));
 }
 function drawPlanes() {
   if (!game.planes) return;
   for (const o of game.planes) {
     if (o.warn > 0) { if (Math.floor(o.warn * 8) % 2 === 0) { const vert = o.type === 'balloon', ex = vert ? o.x : o.dir > 0 ? 40 : W - 40, ey = vert ? 40 : o.y;
-      cx.fillStyle = '#ff3b3b'; cx.beginPath(); cx.arc(ex, ey, 30, 0, 7); cx.fill(); text('!', ex, ey + 2, 40, '#fff'); cx.globalAlpha = 0.22; if (vert) cx.fillRect(ex - 4, 0, 8, H); else cx.fillRect(0, ey - 4, W, 8); cx.globalAlpha = 1; } continue; }
-    cx.save(); cx.translate(o.x, o.y); if (o.type !== 'balloon') cx.scale(o.dir, 1);
+      cx.fillStyle = '#ff3b3b'; cx.beginPath(); cx.arc(ex, ey, 30, 0, 7); cx.fill(); text('!', ex, ey + 2, 40, '#fff'); const T = SKY_TYPES[o.type]; cx.globalAlpha = 0.16; cx.fillStyle = '#ff3b3b'; if (vert) cx.fillRect(ex - T.w, 0, T.w * 2, H); else cx.fillRect(0, ey - T.h, W, T.h * 2); cx.globalAlpha = 1; } continue; }
+    cx.save(); cx.translate(o.x, o.y); cx.scale(SKY_TYPES[o.type].s, SKY_TYPES[o.type].s); if (o.type !== 'balloon') cx.scale(o.dir, 1);
     ({ plane: drawJet, heli: drawHeli, blimp: drawBlimp, balloon: drawBalloon, birds: drawBirds })[o.type](o);
     cx.restore();
   }
@@ -2499,7 +2588,7 @@ function drawBalloon(o) {
 }
 function drawBirds(o) {
   cx.strokeStyle = '#2b2b33'; cx.lineWidth = 5; cx.lineCap = 'round';
-  for (const b of o.flock) { const f = Math.sin(o.t * 14 + b.ph) * 14, x = b.dx * o.dir, y = b.dy;
+  for (const b of o.flock) { const f = Math.sin(o.t * 14 + b.ph) * 14, x = b.dx * o.dir / 1.8, y = b.dy / 1.8;
     cx.beginPath(); cx.moveTo(x - 26, y - f); cx.quadraticCurveTo(x - 12, y - 10 - f * 0.4, x, y); cx.quadraticCurveTo(x + 12, y - 10 - f * 0.4, x + 26, y - f); cx.stroke();
     cx.fillStyle = '#2b2b33'; cx.beginPath(); cx.ellipse(x + 3, y + 2, 9, 5, 0, 0, 7); cx.fill(); }
 }
@@ -2531,7 +2620,7 @@ function frame(now) {
       if (pressed('pause')) { game.state = 'pause'; game.pauseIndex = 0; SFX.select(); break; }
       game.time += dt; game.chainT = Math.max(0, game.chainT - dt); if (game.chainT <= 0) game.chain = 0;
       if (game.strip) { game.strip.t -= dt; if (game.strip.t <= 0) game.strip = null; }
-      updateWaves(dt); updatePlayer(dt); updateJennix(dt); updateGenies(dt); updateShots(dt); updatePlanes(dt); genieChatter(dt);
+      updateWaves(dt); updatePlayer(dt); updateJennix(dt); updateGenies(dt); updateShots(dt); updatePlanes(dt); updateVultures(dt); genieChatter(dt);
       if (hat) { hat.t += dt; hat.vy = Math.min(hat.vy + 600 * dt, 160); hat.x += hat.vx * dt + Math.sin(hat.t * 4) * 60 * dt; hat.vx *= 0.98; hat.y += hat.vy * dt; hat.y = Math.min(hat.y, GROUND + 20); hat.x = clamp(hat.x, game.camX + 60, game.camX + W - 60); }
       game.shake = Math.max(0, game.shake - dt);
       break;
@@ -2548,12 +2637,14 @@ function frame(now) {
   else if (game.state === 'book' && game.book && game.book.browse && game.book.from === 'title') { drawTitle(); drawBook(); }
   else {
     const camKeep = game.camX; game.camX -= OX; W = SW; cx.setTransform(view.scale, 0, 0, view.scale, 0, 0); // world drawn across the whole wide screen
+    if (game.level && game.level.vertical && game.mode === 'level') { cx.translate(SW / 2, H * 0.55); cx.scale(SKY_ZOOM, SKY_ZOOM); cx.translate(-SW / 2, -H * 0.55); } // pull back to see the cliffs
     if (game.shake > 0) cx.translate(rand(-8, 8) * game.shake * 3, rand(-8, 8) * game.shake * 3);
     const inDream = !!(game.boss && game.boss.mini && !game.boss.orb); game.dreamK = clamp((game.dreamK || 0) + (inDream ? 1 : -1.5) / 60, 0, 1);
     drawBG(game.mode === 'practice' ? 'town' : game.level.theme, game.camX, game.t); if (game.dreamK > 0) drawDreamWash(game.dreamK, game.t); drawWorldObjects();
     for (const e of ehots) if (!e.spell) drawEnemyOrb(e);
     for (const g of genies) drawGenie(g);
     { const tr = cx.getTransform(); W = LW; cx.translate(OX, 0); drawPlanes(); W = SW; cx.setTransform(tr); }
+    drawVultures();
     if (game.level && game.level.vertical && game.mode === 'level') cloudLayer((game.alt || 0) * 1.6 + 900, 1, 1, 0.4);
     if (hat) drawBeanie(hat.x - game.camX, hat.y, 1.3, hat.t * 3);
     drawJennix(); drawPlayer(); drawShots(); drawParts(game.state === 'play' ? dt : 0); drawShouts(dt); drawFlash(dt);

@@ -42,7 +42,7 @@ ART.ajax_fly_wave = "data:image/webp;base64,UklGRgbCAQBXRUJQVlA4WAoAAAAQAAAApwMA
 // ===================== GENIE HUNTERS v0.2 : carpet flight through town =====================
 let W = 1280; const LW = 1280, H = 720, GROUND = 610;
 let SW = 1280, OX = 0; // wide phones: the screen is wider than 1280, so the world view stretches to fill it
-const VERSION = 'v4.32';
+const VERSION = 'v4.33';
 const cv = document.getElementById('game');
 let cx = cv.getContext('2d'); // swapped briefly when drawing book pages offscreen
 
@@ -1047,7 +1047,13 @@ function drawCut() {
   if (s.ped) drawPedestal(640, s.ped === 'lamp', c.t);
   if (s.floorLamp && !(s.floorLamp === 'poof' && c.t > 2.05)) { const FL = (s.bg || '').startsWith('lamphall') ? 705 : FLOOR_Y, LXX = FL === 705 ? 430 : 470; cx.save(); cx.globalCompositeOperation = 'lighter'; cx.fillStyle = `rgba(110,255,130,${0.16 + 0.06 * Math.sin(c.t * 3)})`; cx.beginPath(); cx.arc(LXX, FL - 30, 110, 0, 7); cx.fill(); cx.restore(); sprite(IMG.lamp, LXX, FL + 2, 0.45, true, 0.5); }
   cx.restore();
-  for (const ch of s.chars) {
+  // Ajax always faces whoever else is in the shot (native facing of each drawing: 1 right, -1 left, 0 front)
+  const AJAX_FACE = { ajax_stand: 1, ajax_talk: -1, ajax_idle: -1, ajax_nervous: -1, ajax_angry: -1, ajax_cry: -1, ajax_panic: 1 };
+  const faceFlip = ch => { if (!ch.k.startsWith('ajax')) return ch.flip; const nat = ch.carpet ? 1 : (AJAX_FACE[ch.k] || 0); if (!nat) return ch.flip;
+    let o = null; for (const c2 of s.chars) if (c2 !== ch && !c2.k.startsWith('ajax') && (!o || Math.abs(c2.x - ch.x) < Math.abs(o.x - ch.x))) o = c2;
+    if (!o) return ch.flip; return nat !== (Math.sign(o.x - ch.x) || 1); };
+  for (const ch0 of s.chars) {
+    const ch = Object.assign({}, ch0, { flip: faceFlip(ch0) });
     let x = ch.x, y = (s.bg === 'hall' || s.bg === 'carpet' || s.bg === 'swirl') ? FLOOR_Y : (s.bg === 'int1' || (s.bg || '').startsWith('lamphall') || s.bg === 'swirl2') ? 705 : 640, sc = ch.s * 0.8, rot = 0;
     if (ch.y != null) y = ch.y;
     const k = Math.min(1, c.t * 3), e = 1 - Math.pow(1 - k, 3);

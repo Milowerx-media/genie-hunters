@@ -42,7 +42,7 @@ ART.ajax_fly_wave = "data:image/webp;base64,UklGRhgKAgBXRUJQVlA4WAoAAAAQAAAApwMA
 // ===================== GENIE HUNTERS v0.2 : carpet flight through town =====================
 let W = 1280; const LW = 1280, H = 720, GROUND = 610;
 let SW = 1280, OX = 0; // wide phones: the screen is wider than 1280, so the world view stretches to fill it
-const VERSION = 'v4.41';
+const VERSION = 'v4.42';
 const cv = document.getElementById('game');
 let cx = cv.getContext('2d'); // swapped briefly when drawing book pages offscreen
 
@@ -697,6 +697,32 @@ const CUT_CLOSE7 = [
   { bg: 'gl_palace', who: 'JENNIX', line: 'The Golden City of the Sultanate. If anyone can fix the Master Lamp, it is in there.', chars: [{ k: 'jennix', x: 380, s: 1.0, float: true }, { k: 'ajax_lamp', x: 860, s: 0.9, carpet: true, float: true }] },
   { bg: 'gl_skull', cap: 'Meanwhile, out in Corsair Bay, someone has been watching...', end: 'To be continued...', chars: [] },
 ];
+// ---------- GENIE LAND EXILE: lose your hat for good and the genies drag you into Genie Land; win your way out to go back ----------
+const LEVEL_EXILE = {
+  theme: 'genieland', short: 'Escape Genie Land', name: 'Escape from Genie Land', length: 7200, quota: 14, colors: ['green', 'blue', 'yellow', 'orange', 'red', 'purple'], extra: [], scroll: 300, ambient: true, spellChance: 0.2,
+  ladders: [], salts: [{ x: 2600, y: 400 }], artifacts: [],
+  waves: [{ x: 500, spawns: 'g:ss o:s' }, { x: 2000, spawns: 'b:ss y:ss' }, { x: 3500, spawns: 'p:ss r:s' }, { x: 5000, spawns: 'o:ss g:s y:s' }],
+  boss: { name: 'ORMR, KEEPER OF THE GATE', art: 'g_purple', colors: ['purple', 'orange', 'green'], hp: 14, swap: 3, px: 400, line: 'Nobody leaves Genie Land. NOBODY.' },
+  intro: 'Fight your way to the gate to get home!',
+};
+const CUT_EXILE = [
+  { bg: 'gl_portal', who: 'AJAX', line: 'No hat... no hat... WHOA! Something is PULLING me!', sfx: 'crash', chars: [{ k: 'ajax_panic', x: 860, s: 0.9, enter: 'pop' }, { k: 'jennix_scream', x: 380, s: 1.0, float: true }] },
+  { bg: 'gl_lamps', who: 'JENNIX', line: 'The genies dragged you into Genie Land! Beat your way to the gate and we can get back home.', chars: [{ k: 'jennix_angry', x: 380, s: 1.0, float: true }, { k: 'ajax_lamp', x: 860, s: 0.9, carpet: true, float: true }] },
+];
+const CUT_RETURN = [
+  { bg: 'gl_portal', who: 'AJAX', line: 'The gate is OPEN! Home, sweet home. Now, where was I?', sfx: 'sparkle', chars: [{ k: 'jennix_wow', x: 380, s: 1.0, float: true }, { k: 'ajax_lamp', x: 860, s: 0.9, carpet: true, float: true }] },
+];
+function goToGenieLand() {
+  const p = P; p.hatOff = false; hat = null; p.hp = 3; p.inv = 2; p.form = null;
+  game.exile = { idx: game.levelIdx, camX: game.camX, alt: game.alt || 0, waveIdx: game.waveIdx, score: game.score, caught: game.caught, artifacts: game.artifacts, time: game.time, cleared: game.cleared, unlocked: game.unlocked.slice() };
+  game.state = 'cut'; SFX.crash(); playCut(CUT_EXILE, () => startLevel(7));
+}
+function comeBackFromGenieLand() {
+  const ex = game.exile, gained = game.score; game.exile = null; startLevel(ex.idx);
+  const L = game.level; game.camX = ex.camX; game.waveIdx = ex.waveIdx; game.score = ex.score + gained; game.caught = ex.caught; game.artifacts = ex.artifacts; game.time = ex.time; game.cleared = ex.cleared; game.unlocked = ex.unlocked;
+  if (L.vertical) { game.alt = ex.alt; game.altPrev = ex.alt; } else { P.x = game.camX + 300; J.x = P.x - 290; pickups = pickups.filter(q => q.x > game.camX + 200); }
+  P.inv = 1.0; say('Back home! Let\'s finish this.', 2.5);
+}
 const CUT_OPEN4 = [
   { bg: 'cave', who: 'JENNIX', line: 'Bad news. Pops sent the flying carpet out to be cleaned.', chars: [{ k: 'jennix_sly', x: 380, s: 1.0, enter: 'left' }, { k: 'ajax_stand', x: 860, s: 0.9 }] },
   { bg: 'cave', who: 'AJAX', line: 'So we WALK? Genies don\'t walk!', chars: [{ k: 'ajax_angry', x: 860, s: 0.9 }, { k: 'jennix', x: 380, s: 1.0 }] },
@@ -723,7 +749,7 @@ function initLevels() {
   LEVEL5.cutOpen = CUT_OPEN5; LEVEL5.cutClose = CUT_CLOSE5; LEVEL5.intro = 'Genies in the museum! UP to jump.'; LEVEL5.boss = LEVEL2.boss;
   LEVEL6.cutOpen = CUT_OPEN6; LEVEL6.cutClose = CUT_CLOSE6; LEVEL6.intro = 'Climb! When you see the red !, get out of the way.'; LEVEL6.boss = LEVEL2.boss;
   LEVEL7.cutOpen = CUT_OPEN7; LEVEL7.cutClose = CUT_CLOSE7; LEVEL7.intro = 'Genie Land! Every color is here. Stay sharp!';
-  LEVELS = [LEVEL1, LEVEL2, LEVEL3, LEVEL4, LEVEL5, LEVEL6, LEVEL7];
+  LEVELS = [LEVEL1, LEVEL2, LEVEL3, LEVEL4, LEVEL5, LEVEL6, LEVEL7, LEVEL_EXILE];
 }
 function playCut(list, after) { game.cut = { shots: list, i: 0, t: 0, chars: 0, skip: 0, vo: CUT_VO.get(list) || 'cut' }; game.afterCut = after; game.state = 'cut'; onShot(); }
 function onShot() { const s = game.cut.shots[game.cut.i]; if (s && s.sfx && SFX[s.sfx]) SFX[s.sfx](); if (s && (s.line || s.cap)) voice(game.cut.vo + '_' + String(game.cut.i + 1).padStart(2, '0')); }
@@ -1373,6 +1399,7 @@ function updatePlayer(dt) {
   handleColors(dt);
 }
 function respawn() {
+  if (game.mode === 'level' && game.levelIdx < 6 && !game.done && game.state === 'play') { goToGenieLand(); return; }
   const p = P; p.form = null; p.hp = 3; p.hatOff = false; hat = null; p.inv = 1.6; p.jam = 0; p.shield = 0; p.x = game.camX + 300; p.y = 380;
   game.score = Math.max(0, game.score - 500); game.chain = 0;
   floater('NEW HAT! (-500)', p.x, 220, '#fff', 30); say('Okay, I made you a new hat. Try again!', 2.2);
@@ -1692,6 +1719,7 @@ function clearLevel() { // level beaten, but keep flying as long as you like
   const k = 'L' + (game.levelIdx + 1); SAVE.bests = SAVE.bests || {}; if (game.score > (SAVE.bests[k] || 0)) { SAVE.bests[k] = game.score; save(); }
 }
 function finishLevel() {
+  if (game.exile && game.levelIdx === 7) { game.done = true; P.cheer = 3; SFX.fanfare(); game.locked = true; setTimeout(() => playCut(CUT_RETURN, comeBackFromGenieLand), 1400); return; }
   game.done = true; P.cheer = 3; SFX.fanfare(); game.locked = true;
   const bonus = Math.max(0, Math.floor(3000 - game.time * 10));
   game.results = { score: game.score + bonus, bonus, caught: game.caught, artifacts: game.artifacts, time: game.time, idx: game.levelIdx };
@@ -2364,8 +2392,8 @@ function updateTitle() {
   if (c === 5) { game.ctrlFrom = 'title'; game.state = 'controls'; }
   if (c === 6 && inp.last === 'gamepad') toggleFull();
 }
-function playLevel(i) { const L = LEVELS[i]; startMusic(L.theme); playCut(L.cutOpen, () => showHowTo(() => startLevel(i))); }
-function levelItems() { return LEVELS.map(L => L.name).concat(['Back']); }
+function playLevel(i) { game.exile = null; const L = LEVELS[i]; startMusic(L.theme); playCut(L.cutOpen, () => showHowTo(() => startLevel(i))); }
+function levelItems() { return LEVELS.slice(0, 7).map(L => L.name).concat(['Back']); }
 function updateLevels() {
   if (pressed('b') || pressed('back') || pressed('pause')) { game.state = 'title'; return; }
   const items = levelItems(), c = menuNav(items, 'lvIndex'); if (c < 0) return;

@@ -42,7 +42,7 @@ ART.ajax_fly_wave = "data:image/webp;base64,UklGRgbCAQBXRUJQVlA4WAoAAAAQAAAApwMA
 // ===================== GENIE HUNTERS v0.2 : carpet flight through town =====================
 let W = 1280; const LW = 1280, H = 720, GROUND = 610;
 let SW = 1280, OX = 0; // wide phones: the screen is wider than 1280, so the world view stretches to fill it
-const VERSION = 'v4.34';
+const VERSION = 'v4.35';
 const cv = document.getElementById('game');
 let cx = cv.getContext('2d'); // swapped briefly when drawing book pages offscreen
 
@@ -617,7 +617,7 @@ function startPractice() {
 const CUT_OPEN = [
   { bg: 'night', cap: 'The Museum of Antediluvian Oddities. Open since 1896.', chars: [] },
   { bg: 'int1', cap: 'Ajax and his dad, Pops, live in the basement. Pops runs the place.', chars: [{ k: 'pops_stand', x: 470, s: 0.6 }, { k: 'ajax_stand', x: 800, s: 0.95, flip: true }] },
-  { bg: 'int2', cap: 'Thousands of weird oddities. Most of them are half-truths.', chars: [{ k: 'pops_read', x: 176, y: 728, s: 0.95 }, { k: 'ajax_stand', x: 900, y: 728, s: 0.95 }] },
+  { bg: 'int2', cap: 'Thousands of weird oddities. Most of them are half-truths.', chars: [{ k: 'pops_read', x: 176, y: 728, s: 0.95 }] },
   { bg: 'lamphall', anim: 'lampglow', cap: 'But one is VERY real: the Master Lamp. A doorway to Genie Land.', sfx: 'sparkle', chars: [{ k: 'ajax_stand', x: 930, s: 0.95 }] },
   { bg: 'lamphall', who: 'POPS', line: 'Ajax! No skateboarding in the museum. ESPECIALLY not near the lamp.', chars: [{ k: 'pops_stand', x: 330, s: 0.6 }, { k: 'ajax_stand', x: 930, s: 0.95 }] },
   { bg: 'lamphall', who: 'AJAX', line: 'Relax, Pops. I got this.', chars: [{ k: 'pops_stand', x: 330, s: 0.6 }, { k: 'ajax_talk', x: 930, s: 0.95 }] },

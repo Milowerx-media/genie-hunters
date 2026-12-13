@@ -25,7 +25,7 @@ ART.music_main = "data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYwLjE
 'use strict';
 // ===================== GENIE HUNTERS v0.2 : carpet flight through town =====================
 const W = 1280, H = 720, GROUND = 610;
-const VERSION = 'v4.11';
+const VERSION = 'v4.12';
 const cv = document.getElementById('game');
 const cx = cv.getContext('2d');
 
@@ -186,6 +186,7 @@ const KEYMAP = {
   Escape: 'pause', KeyP: 'pause', Backspace: 'back', Enter: 'a'
 };
 window.addEventListener('keydown', e => {
+  if (e.code !== 'Escape' && e.code !== 'F11' && e.code !== 'KeyF') autoFull();
   audioInit(); inp.last = 'keyboard';
   if (e.code === 'KeyF') toggleFull();
   if (game.state === 'myart' && (e.code === 'Enter' || e.code === 'KeyK')) { fileInput.click(); }
@@ -210,6 +211,7 @@ const stick = { id: null, ox: 0, oy: 0, x: 0, y: 0 };
 function toLogical(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; }
 let clickQueue = [];
 cv.addEventListener('pointerdown', e => {
+  autoFull();
   audioInit(); const p = toLogical(e);
   if (e.pointerType === 'touch') { inp.touchMode = true; inp.last = 'touch'; }
   pointers.set(e.pointerId, { ...p, type: e.pointerType });
@@ -258,6 +260,13 @@ const kb = () => inp.last === 'keyboard' && !inp.gpConnected;
 // phones: iPhone Safari can't do full screen for games, but the game runs full screen once it's added to the home screen
 const IS_IPHONE = /iPhone|iPod/.test(navigator.userAgent), IS_STANDALONE = !!(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches));
 let autoFullTried = false;
+// the first click, tap or key press takes the game full screen by itself (browsers only allow it from one of those)
+function autoFull() {
+  if (autoFullTried || IS_IPHONE || IS_STANDALONE || window.top !== window) return; autoFullTried = true;
+  const d = document, el = d.documentElement; if (d.fullscreenElement || d.webkitFullscreenElement) return;
+  try { const req = el.requestFullscreen || el.webkitRequestFullscreen; if (!req) return; const pr = req.call(el, { navigationUI: 'hide' });
+    const lock = () => { try { screen.orientation.lock('landscape').catch(() => { }); } catch (e) { } }; if (pr && pr.then) pr.then(lock, () => { }); else lock(); } catch (e) { }
+}
 function toggleFull() {
   const d = document, el = d.documentElement;
   const isFull = d.fullscreenElement || d.webkitFullscreenElement;

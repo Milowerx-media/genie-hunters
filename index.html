@@ -25,7 +25,7 @@ ART.music_main = "data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYwLjE
 'use strict';
 // ===================== GENIE HUNTERS v0.2 : carpet flight through town =====================
 const W = 1280, H = 720, GROUND = 610;
-const VERSION = 'v4.16';
+const VERSION = 'v4.17';
 const cv = document.getElementById('game');
 const cx = cv.getContext('2d');
 
@@ -1616,8 +1616,8 @@ function drawTeddyPlayer() {
   if (p.hatOff) text('NO HAT! ' + Math.ceil(p.hatT), x, y - 210, 26, '#f66');
 }
 function drawDino(g, x, y) { // the Saldjinn, as your brain sees it: a giant red dinosaur
-  const s = g.h / 380, fl = P.x < g.x ? -1 : 1, a = g.sal && g.sal.hidden ? 0.15 : 1, stomp = Math.abs(Math.sin(g.t * 3)), roar = (g.sal && (g.sal.mode === 'dash' || g.sal.mode === 'fan' || g.sal.mode === 'ring')) || g.posing;
-  cx.save(); cx.globalAlpha = a; cx.translate(x, y - g.h * 0.5 - stomp * 8); cx.scale(fl * s * (g.posing ? 1.08 : 1), s * (g.posing ? 1.08 : 1)); cx.rotate(g.sal && g.sal.mode === 'dash' ? 0.18 : Math.sin(g.t * 2) * 0.04);
+  const s = 2.15, fl = P.x < g.x ? -1 : 1, a = g.sal && g.sal.hidden ? 0.15 : 1, stomp = Math.abs(Math.sin(g.t * 3)), roar = (g.sal && (g.sal.mode === 'dash' || g.sal.mode === 'fan' || g.sal.mode === 'ring')) || g.posing;
+  cx.save(); cx.globalAlpha = a; cx.translate(x - fl * 160 * s, y - g.h * 0.5 + 113 * s - stomp * 14); if (stomp > 0.97 && !g.stompFx) { g.stompFx = true; game.shake = Math.max(game.shake || 0, 0.25); } if (stomp < 0.5) g.stompFx = false; cx.scale(fl * s * (g.posing ? 1.08 : 1), s * (g.posing ? 1.08 : 1)); cx.rotate(g.sal && g.sal.mode === 'dash' ? 0.18 : Math.sin(g.t * 2) * 0.04);
   const red = (x0, y0, r) => { const gr = cx.createRadialGradient(x0 - r * 0.3, y0 - r * 0.4, 4, x0, y0, r); gr.addColorStop(0, g.flash > 0 ? '#fff' : '#ff6b5e'); gr.addColorStop(0.55, '#d4212b'); gr.addColorStop(1, '#7c0a12'); return gr; };
   cx.lineJoin = 'round'; cx.lineWidth = 6; cx.strokeStyle = '#4a0509';
   const sw = Math.sin(g.t * 3) * 14; // tail sways

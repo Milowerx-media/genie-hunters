@@ -42,7 +42,7 @@ ART.ajax_fly_wave = "data:image/webp;base64,UklGRgbCAQBXRUJQVlA4WAoAAAAQAAAApwMA
 // ===================== GENIE HUNTERS v0.2 : carpet flight through town =====================
 let W = 1280; const LW = 1280, H = 720, GROUND = 610;
 let SW = 1280, OX = 0; // wide phones: the screen is wider than 1280, so the world view stretches to fill it
-const VERSION = 'v4.36';
+const VERSION = 'v4.37';
 const cv = document.getElementById('game');
 let cx = cv.getContext('2d'); // swapped briefly when drawing book pages offscreen
 
@@ -995,7 +995,7 @@ function drawCutAnim(s, c) {
     if (t < 2.05) sprite(IMG.ajax_stand, ax, FLOOR_Y, 0.74);
     if (t > 1.3 && t < 2.2) { cx.save(); cx.globalCompositeOperation = 'lighter'; for (let i = 0; i < 18; i++) { const k = ((t * 2.2 + i / 18) % 1); const x = lerp(jx + 60, ax, k), y = lerp(FLOOR_Y - 200, FLOOR_Y - 180, k) - Math.sin(k * Math.PI) * 90 + Math.sin(i * 3 + t * 9) * 10; cx.fillStyle = i % 2 ? '#ff9af0' : '#fff6a0'; cx.beginPath(); cx.arc(x, y, 6, 0, 7); cx.fill(); } cx.restore(); }
     if (t > 2.0 && t < 2.6) { const k = (t - 2.0) / 0.6; cx.save(); cx.globalAlpha = 1 - k; cx.fillStyle = '#f4f0ff'; for (let i = 0; i < 9; i++) { const a = i * 0.7; cx.beginPath(); cx.arc(ax + Math.cos(a) * (40 + k * 90), FLOOR_Y - 150 + Math.sin(a) * (40 + k * 70), 46 - k * 20, 0, 7); cx.fill(); } cx.restore(); }
-    if (t >= 2.2 && IMG.ajax_carpet3d && IMG.ajax_carpet3d.width) { const f = Math.floor(game.t * 9) % 14, dh = 222 * 1.38; cx.save(); cx.translate(ax, ay + Math.sin(t * 2.5) * 10); { const CF = IMG.ajax_carpet3d.width / 14, CH = IMG.ajax_carpet3d.height; cx.drawImage(IMG.ajax_carpet3d, f * CF, 0, CF, CH, -313 * dh / 222 / 2, -dh * 128 / 222, 313 * dh / 222, dh); } cx.restore(); if (t > 2.6) bubble('WHOA!', ax + 20, 250); }
+    if (t >= 2.2 && IMG.ajax_fly_happy && IMG.ajax_fly_happy.width) { const dh = 222 * 1.38; cx.save(); cx.translate(ax, ay + Math.sin(t * 2.5) * 10 + 0.22 * dh); cx.scale(-1, 1); drawFlyPose(IMG.ajax_fly_happy, game.t, dh / 205); cx.restore(); if (t > 2.6) bubble('WHOA!', ax + 20, 250); }
     return;
   }
   if (s.anim === 'skate') {
@@ -1082,7 +1082,7 @@ function drawCut() {
     if (ch.fly) { x = 300 + c.t * 500; y = 520 - Math.sin(Math.min(c.t, 1.2) * 2.6) * 300; rot = c.t * 5; }
     if (ch.float) y = 470 + Math.sin(game.t * 2 + ch.x) * 14; else if (ch.k.startsWith('jennix')) y += Math.sin(game.t * 3 + ch.x) * 6; // only Jennix bobs; people stand still
     if (ch.chair) { cx.fillStyle = '#222'; cx.fillRect(x - 70, y - 120, 140, 18); cx.fillRect(x - 8, y - 104, 16, 70); cx.fillStyle = '#555'; for (let i = -1; i <= 1; i++) { cx.beginPath(); cx.arc(x + i * 50, y - 22, 14, 0, 7); cx.fill(); } }
-    if (ch.carpet && IMG.ajax_carpet3d && IMG.ajax_carpet3d.width) { const f = Math.floor(game.t * 9) % 14, dh = 222 * 1.45 * ch.s; cx.save(); cx.translate(x, y - 120); if (ch.flip) cx.scale(-1, 1); { const CF = IMG.ajax_carpet3d.width / 14, CH = IMG.ajax_carpet3d.height; cx.drawImage(IMG.ajax_carpet3d, f * CF, 0, CF, CH, -313 * dh / 222 / 2, -dh * 128 / 222, 313 * dh / 222, dh); } cx.restore(); continue; }
+    if (ch.carpet && IMG.ajax_fly_happy && IMG.ajax_fly_happy.width) { const dh = 222 * 1.45 * ch.s; cx.save(); cx.translate(x, y - 120 + 0.22 * dh); if (ch.flip) cx.scale(-1, 1); drawFlyPose(IMG.ajax_fly_happy, game.t, dh / 205); cx.restore(); continue; }
     if (ch.carpet) drawCarpet(x, y - 6, 280, game.t);
     const ajax3d = ch.k.startsWith('ajax_') && ch.k !== 'ajax_lamp';
     sprite(IMG[ch.k], x, ch.chair ? y - 90 : y, ch.k === 'ajax_stand' ? sc * 1.03 : ajax3d ? sc * 1.5625 : ch.k.startsWith('jennix') ? sc * 1.15 * (JSCALE[ch.k] || 1) : sc, ch.flip, rot, 1, esx, esy);
